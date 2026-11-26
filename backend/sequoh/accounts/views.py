@@ -29,7 +29,9 @@ from participants.codes import ensure_client_code
 from participants.models import Participant
 from profiles.models import Profile, normalize_rut
 from services.status import ClientStatus, get_service_projection, get_service_projections
-from services.models import ServiceRequest
+from services.models import Sample, ServiceRequest, ServiceStatusLog
+from services.views import is_step_back
+from django.db.models import OuterRef, Subquery
 from .models import AVATAR_COLORS, AVATAR_FIGURES, AppUser, RevokedToken, Role, WelcomeStatus
 from .email_validation import is_valid_registration_name, validate_registration_email
 from .username_validation import normalize_registration_username
@@ -968,15 +970,26 @@ class GetUsersAPIView(APIView):
 
         if user_is_analyst:
             # Analysts see paid client services, which they advance via services/requests/<id>/advance/.
+            # The lab works by Sample ID only (Ley 21.719): no name, email or RUT reaches this list.
+            first_sample = Sample.objects.filter(service_request=OuterRef('pk')).order_by('created_at', 'pk')
+            latest_log = ServiceStatusLog.objects.filter(request=OuterRef('pk')).order_by('-changed_at', '-pk')
             services = ServiceRequest.objects.filter(
                 purchase__status__code='PAID',
                 purchase__owner__django_user__is_active=True,
                 purchase__owner__role__code=Role.Code.CLIENTE,
-            ).values('service_request_id', 'purchase__owner__django_user_id', 'status__code')
+            ).annotate(
+                sample=Subquery(first_sample.values('sample_code')[:1]),
+                since=Subquery(latest_log.values('changed_at')[:1]),
+                before=Subquery(latest_log.values('status__code')[1:2]),
+            ).values('service_request_id', 'purchase__owner__django_user_id', 'status__code', 'sample', 'since', 'before')
             return Response([{
                 "id": service['purchase__owner__django_user_id'],
                 "service_request_id": service['service_request_id'],
                 "service_status": service['status__code'],
+                "sample_code": service['sample'],
+                "status_since": service['since'].isoformat() if service['since'] else None,
+                # the last move went backwards: the lab corrected this sample
+                "step_back": is_step_back(service['status__code'], service['before']),
             } for service in services])
 
         # Admin: información completa

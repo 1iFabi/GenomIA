@@ -804,6 +804,10 @@ class ServiceFlowTestCase(APITestCase):
         self.as_actor(actor or self.analyst)
         return self.post_json(f'/api/services/requests/{service_id}/advance/', data or {})
 
+    def revert(self, service_id, actor=None):
+        self.as_actor(actor or self.analyst)
+        return self.post_json(f'/api/services/requests/{service_id}/revert/', {})
+
     def counts(self):
         return tuple(model.objects.count() for model in (
             domain.Purchase, domain.ServiceRequest, domain.ServiceStatusLog))
@@ -955,6 +959,74 @@ class AdvanceServiceStatusTests(ServiceFlowTestCase):
                 self.assertEqual(self.advance(service_id, actor).status_code, 403)
         self.assertEqual(self.counts(), before)
         self.assertEqual(self.advance(service_id, self.admin).status_code, 200)
+
+    def test_revert_steps_back_with_a_new_log_and_restores_the_sample(self):
+        service_id = self.confirm().data['serviceRequestId']
+        self.assertEqual(self.revert(service_id).status_code, 409)  # nothing before WAITING_SAMPLE
+        for _ in range(2):
+            self.assertEqual(self.advance(service_id).status_code, 200)
+        logs_before = domain.ServiceStatusLog.objects.filter(request_id=service_id).count()
+        for previous, expected in (('PROCESSING', 'SAMPLE_RECEIVED'), ('SAMPLE_RECEIVED', 'WAITING_SAMPLE')):
+            response = self.revert(service_id)
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual((response.data['previousStatus'], response.data['status']), (previous, expected))
+            log = domain.ServiceStatusLog.objects.get(pk=response.data['statusLogId'])
+            self.assertEqual((log.status.code, log.actor), (expected, self.analyst.app_user))
+        # history only grows: both steps forward are still there
+        self.assertEqual(domain.ServiceStatusLog.objects.filter(request_id=service_id).count(), logs_before + 2)
+        sample = domain.Sample.objects.get(service_request_id=service_id)
+        self.assertEqual((sample.status, sample.collected_at), ('pending_collection', None))
+        self.assertEqual(get_service_projection(self.owner).service_status, 'PENDING')
+        self.assertEqual(self.advance(service_id).status_code, 200)  # and it can move forward again
+
+    def test_revert_refuses_completed_services_and_non_lab_roles(self):
+        service_id = self.confirm().data['serviceRequestId']
+        self.assertEqual(self.advance(service_id).status_code, 200)
+        for actor in (self.owner, self.reception):
+            with self.subTest(actor=actor.username):
+                self.assertEqual(self.revert(service_id, actor).status_code, 403)
+        for _ in range(2):
+            self.assertEqual(self.advance(service_id).status_code, 200)
+        before = self.counts()
+        self.assertEqual(self.revert(service_id).status_code, 409)
+        self.assertEqual(self.revert(service_id, self.admin).status_code, 409)
+        self.assertEqual(self.counts(), before)
+        self.assertEqual(get_service_projection(self.owner).service_status, 'COMPLETED')
+
+    def test_history_lists_moves_newest_first_with_staff_names_and_step_backs(self):
+        self.analyst.first_name, self.analyst.last_name = 'Ana', 'Lista'
+        self.analyst.save()
+        service_id = self.confirm().data['serviceRequestId']
+        for _ in range(2):
+            self.advance(service_id)
+        self.revert(service_id)
+        self.as_actor(self.analyst)
+        response = self.client.get(f'/api/services/requests/{service_id}/history/')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual([(row['status'], row['step_back'], row['actor_name'], row['actor_role']) for row in response.data], [
+            ('SAMPLE_RECEIVED', True, 'Ana Lista', 'Analista'),
+            ('PROCESSING', False, 'Ana Lista', 'Analista'),
+            ('SAMPLE_RECEIVED', False, 'Ana Lista', 'Analista'),
+            ('WAITING_SAMPLE', False, 'flow-reception', 'Recepción'),
+        ])
+        listing = self.client.get('/api/admin/users/')
+        self.assertEqual([row['step_back'] for row in listing.data if row['service_request_id'] == service_id], [True])
+        self.advance(service_id)  # moving forward again clears the mark
+        listing = self.client.get('/api/admin/users/')
+        self.assertEqual([row['step_back'] for row in listing.data if row['service_request_id'] == service_id], [False])
+        for actor in (self.owner, self.reception):
+            with self.subTest(actor=actor.username):
+                self.as_actor(actor)
+                self.assertEqual(self.client.get(f'/api/services/requests/{service_id}/history/').status_code, 403)
+        self.as_actor(self.analyst)
+        self.assertEqual(self.client.get(f'/api/services/requests/{uuid.uuid4()}/history/').status_code, 404)
+
+    def test_rejects_receiving_a_service_without_a_sample(self):
+        service_id = self.confirm().data['serviceRequestId']
+        domain.Sample.objects.filter(service_request_id=service_id).delete()
+        response = self.advance(service_id)
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(domain.ServiceRequest.objects.get(pk=service_id).status.code, 'WAITING_SAMPLE')
 
     def test_rejects_body_unknown_and_unpaid_services(self):
         service_id = self.confirm().data['serviceRequestId']
