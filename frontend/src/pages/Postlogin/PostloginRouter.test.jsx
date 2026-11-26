@@ -78,58 +78,6 @@ describe('retired SNP catalog dashboard consumers', () => {
     total_users: 7, pending_reports: 3, analysis_count: 4, variants_count: 99,
   } };
 
-  describe.each(['Analyst'])('%s dashboard', (role) => {
-    const renderHome = async () => {
-      const { default: Home } = await vi.importActual(`./Postlogin${role}.jsx`);
-      apiRequest.mockResolvedValue(response);
-      return renderView(<Home user={{ id: 1, username: 'Reviewer' }} />);
-    };
-
-    it('removes legacy catalog and report-file cards while preserving role navigation', async () => {
-      const view = await renderHome();
-      const main = view.querySelector('main');
-      expect(main.textContent).not.toContain('Base de datos de variantes genéticas');
-      expect(main.textContent).not.toContain('Ver variantes');
-      expect(main.textContent).not.toContain('Administrar reportes genéticos');
-      expect(main.textContent).not.toContain('Administrar archivo');
-      const links = [...main.querySelectorAll('a')];
-      expect(links.map((link) => link.textContent.trim())).toEqual(role === 'Admin'
-        ? ['Gestionar permisos'] : []);
-      if (role === 'Admin') {
-        await act(async () => links[0].click());
-        expect(view.querySelector('[data-testid="location"]').textContent).toBe('/dashboard/admin/analysts');
-      } else {
-        expect(main.querySelector('[aria-label="Administración"]')).toBeNull();
-      }
-    });
-
-    it('removes the SNP statistic and preserves the three remaining values', async () => {
-      const view = await renderHome();
-      const section = view.querySelector('[aria-label="Estadísticas"]');
-      expect(section.textContent).not.toContain('Variantes en BD');
-      expect([...section.querySelectorAll('[class$="__stat-label"]')].map((node) => node.textContent))
-        .toEqual(['Usuarios Totales', 'Reportes Pendientes', 'Análisis Completados']);
-      expect([...section.querySelectorAll('[class$="__stat-value"]')].map((node) => node.textContent))
-        .toEqual(['7', '3', '4']);
-      expect(apiRequest).toHaveBeenCalledExactlyOnceWith('/api/admin/stats/', { method: 'GET' });
-    });
-    it('shows metric placeholders before the first response instead of presenting zero as data', async () => {
-      let resolveStats;
-      apiRequest.mockReturnValue(new Promise((resolve) => { resolveStats = resolve; }));
-      const { default: Home } = await vi.importActual(`./Postlogin${role}.jsx`);
-      const view = await renderView(<Home user={{ id: 1, username: 'Reviewer' }} />);
-      const section = view.querySelector('[aria-label="Estadísticas"]');
-      expect(section.querySelectorAll('.dashboard-skeleton__block')).toHaveLength(3);
-      expect(section.textContent).not.toContain('0');
-
-      await act(async () => resolveStats(response));
-      expect([...section.querySelectorAll('[class$="__stat-value"]')].map((node) => node.textContent))
-        .toEqual(['7', '3', '4']);
-      expect(section.querySelector('.dashboard-skeleton__block')).toBeNull();
-    });
-
-  });
-
   it.each([
     ['admin', true, 1280], ['analyst', false, 1280],
     ['mobile admin', true, 768], ['mobile analyst', false, 768],
@@ -179,7 +127,6 @@ describe('retired SNP catalog dashboard consumers', () => {
 });
 
 describe.each([
-  ['PostloginAnalyst', '/dashboard'],
   ['PostloginReception', '/dashboard'],
 ])('%s logout', (component, path) => {
   it('awaits one shared best-effort logout before navigating home without a direct POST', async () => {

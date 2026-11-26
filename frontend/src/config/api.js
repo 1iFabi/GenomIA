@@ -28,6 +28,7 @@ export const API_ENDPOINTS = {
   RECEPTION_SEARCH: `${API_BASE}/reception/search/`,
   RECEPTION_VERIFY_RUT: `${API_BASE}/reception/verify-rut/`,
   CONFIRM_PAYMENT: `${API_BASE}/services/payments/`,
+  SERVICE_REQUESTS: `${API_BASE}/services/requests/`,
 };
 
 // Session lifecycle notifications contain no user data; consumers stay lazy.

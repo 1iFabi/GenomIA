@@ -129,7 +129,8 @@ class UsersFieldsTests(PanelFixtures, TestCase):
         self.assertIsNone(rows[client.pk]['last_login'])
         analyst_rows = self.read_as(self.analyst, '/api/admin/users/').data
         self.assertTrue(analyst_rows)
-        self.assertTrue(all(set(row) == {'id', 'service_request_id', 'service_status'} for row in analyst_rows))
+        self.assertTrue(all(set(row) == {'id', 'service_request_id', 'service_status', 'sample_code', 'status_since', 'step_back'}
+                            for row in analyst_rows))
 
 
 class AdminActivityTests(PanelFixtures, TestCase):

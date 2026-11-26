@@ -640,7 +640,7 @@ class FunctionalRoleReadSurfaceTests(TestCase):
         self.assertEqual(listing.status_code, 200, listing.data)
         self.assertEqual({user['id'] for user in listing.data},
                          {self.client_user.pk, self.super_client.pk})
-        self.assertTrue(all(set(user) == {'id', 'service_request_id', 'service_status'}
+        self.assertTrue(all(set(user) == {'id', 'service_request_id', 'service_status', 'sample_code', 'status_since', 'step_back'}
                             for user in listing.data))
 
     def assert_no_legacy_snp_queries(self, queries):
@@ -734,10 +734,16 @@ class AccountReadProjectionTests(TestCase):
         self.assertEqual(rows[no_profile.pk]['service_status'], 'PENDING')
         self.assertEqual(rows[unpaid.pk]['service_status'], 'NO_PURCHASED')
         self.assertEqual(rows[absent.pk]['service_status'], 'NO_PURCHASED')
-        self.assertTrue(all(set(row) == {'id', 'service_request_id', 'service_status'} for row in analyst.data))
+        self.assertTrue(all(set(row) == {'id', 'service_request_id', 'service_status', 'sample_code', 'status_since', 'step_back'} for row in analyst.data))
         self.assertEqual(sorted((row['id'], row['service_status']) for row in analyst.data), sorted([
             (client.pk, 'COMPLETED'), (client.pk, 'WAITING_SAMPLE'), (no_profile.pk, 'WAITING_SAMPLE'),
         ]))
+        # status_since is the newest log; a service with no sample yet has no Sample ID
+        self.assertEqual(sorted((row['service_status'], row['status_since']) for row in analyst.data), sorted([
+            ('COMPLETED', (self.now + timedelta(seconds=2)).isoformat()),
+            ('WAITING_SAMPLE', self.now.isoformat()), ('WAITING_SAMPLE', self.now.isoformat()),
+        ]))
+        self.assertTrue(all(row['sample_code'] is None for row in analyst.data))
 
     def test_stats_count_only_active_clients_with_valid_paid_services(self):
         paid = User.objects.create_user(username='stats-paid')

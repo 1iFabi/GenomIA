@@ -189,14 +189,17 @@ class Command(BaseCommand):
             actor = self.staff['recepcion.dev' if step == 0 else 'analista.dev']
             ServiceStatusLog.objects.create(request=service, status=ServiceStatus.objects.get(code=code),
                                             actor=actor, changed_at=started + timedelta(days=step))
-        sample = None
-        if state != 'WAITING_SAMPLE':
-            sample = Sample.objects.create(
-                service_request=service, participant=participant, sample_code=f'SEED-{index:04d}',
-                sample_type='saliva', material='genomic DNA', collection_method='saliva kit',
-                collected_at=started + timedelta(days=1), storage_location='Freezer A-1', status='received',
-                metadata={'seed': True},
-            )
+        # Like ConfirmPaymentAPIView, every paid service has its sample; before reaching the lab it is pending.
+        waiting = state == 'WAITING_SAMPLE'
+        sample = Sample.objects.create(
+            service_request=service, participant=participant, sample_code=f'SEED-{index:04d}',
+            sample_type='saliva', material='genomic DNA', collection_method='saliva kit',
+            collected_at=None if waiting else started + timedelta(days=1),
+            storage_location=None if waiting else 'Freezer A-1',
+            status='pending_collection' if waiting else 'received', metadata={'seed': True},
+        )
+        if waiting:
+            sample = None  # no lab observations before the sample arrives
         for label, code, value, unit in (('Altura', '8302-2', '172.0', 'cm'), ('Peso', '29463-7', '70.5', 'kg')):
             Observation.objects.create(
                 participant=participant, sample=None, observation_type='clinical_measurement',
