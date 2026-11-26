@@ -77,7 +77,8 @@ describe('retired SNP catalog dashboard consumers', () => {
     total_users: 7, pending_reports: 3, analysis_count: 4, variants_count: 99,
   } };
 
-  describe.each(['Admin', 'Analyst'])('%s dashboard', (role) => {
+  // The analyst page left this layout for the queue (PostloginAnalyst.test.jsx).
+  describe.each(['Admin'])('%s dashboard', (role) => {
     const renderHome = async () => {
       const { default: Home } = await vi.importActual(`./Postlogin${role}.jsx`);
       apiRequest.mockResolvedValue(response);
@@ -179,7 +180,6 @@ describe('retired SNP catalog dashboard consumers', () => {
 
 describe.each([
   ['PostloginAdmin', '/dashboard'],
-  ['PostloginAnalyst', '/dashboard'],
   ['PostloginReception', '/dashboard'],
   ['AdminAnalystAccess', '/dashboard/admin/analysts'],
 ])('%s logout', (component, path) => {
