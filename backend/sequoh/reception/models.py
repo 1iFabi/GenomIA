@@ -9,6 +9,7 @@ class ReceptionAccessLog(models.Model):
     class Action(models.TextChoices):
         SEARCH = 'search', 'Search'
         VERIFY_RUT = 'verify_rut', 'Verify RUT'
+        COMPLETE = 'complete', 'Complete reception'
 
     actor = models.ForeignKey('accounts.AppUser', on_delete=models.PROTECT, related_name='reception_access_logs')
     action = models.CharField(max_length=16, choices=Action.choices)

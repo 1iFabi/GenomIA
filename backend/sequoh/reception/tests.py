@@ -98,12 +98,12 @@ class ReceptionServiceProjectionTests(APITestCase):
         self.assertEqual(serialize_reception_profile(self.profile, projection, self.client_code()), expected)
         if self.client_code():
             before = self.snapshot()
-            self.assertEqual(self.search(self.client_code()), [expected])
+            self.assertEqual(self.search(self.client_code()), [{**expected, 'last_received': None}])
             self.assertEqual(self.snapshot(), before)
 
     def assert_sample_search(self, code, expected=()):
         before = self.snapshot()
-        self.assertEqual(self.search(code), list(expected))
+        self.assertEqual(self.search(code), [{**row, 'last_received': None} for row in expected])
         self.assertEqual(self.snapshot(), before)
 
     def test_paid_waiting_returns_only_operational_samples_and_no_personal_data(self):
@@ -123,7 +123,7 @@ class ReceptionServiceProjectionTests(APITestCase):
         self.assert_sample_search('GX-NOT-ISSUED')
         Participant.objects.create(user=self.owner, participant_code='GX-WELCOME1')
         self.assert_projection(ClientStatus.NO_PURCHASED)
-        self.assertEqual(self.search('gx-welcome1'), [self.expected_payload(ClientStatus.NO_PURCHASED)])
+        self.assertEqual(self.search('gx-welcome1'), [{**self.expected_payload(ClientStatus.NO_PURCHASED), 'last_received': None}])
 
     def test_pending_purchase_samples_are_hidden(self):
         pending = self.paid_service()
@@ -363,3 +363,163 @@ class ReceptionTests(APITestCase):
                 self.assertEqual(response.status_code, 200, response.data)
                 self.assertEqual([row['user_id'] for row in response.data['results']],
                                  [user.pk] if expected else [])
+
+
+class ReceptionFlowFixtures(APITestCase):
+    """A paid client waiting for their sample, and a receptionist logged in."""
+
+    def setUp(self):
+        cache.clear()
+        self.receptionist = User.objects.create_user(username='done-reception', first_name='Raúl', last_name='Recepción')
+        grant_reception_role(self.receptionist)
+        self.owner = User.objects.create_user(username='done-client')
+        Profile.objects.create(user=self.owner, rut='12345670-K')
+        purchase = domain.Purchase.objects.create(
+            owner=self.owner.app_user, status=domain.PurchaseStatus.objects.get(code='PAID'),
+            purchased_at=timezone.now(),
+        )
+        participant = Participant.objects.create(user=self.owner, participant_code='GX-DONE0001')
+        service = domain.ServiceRequest.objects.create(
+            purchase=purchase, participant=participant,
+            status=domain.ServiceStatus.objects.get(code='WAITING_SAMPLE'), started_at=timezone.now(),
+        )
+        domain.ServiceStatusLog.objects.create(
+            request=service, status=service.status, actor=self.receptionist.app_user, changed_at=timezone.now(),
+        )
+        self.as_actor(self.receptionist)
+
+    def as_actor(self, user):
+        self.client.cookies[settings.AUTH_COOKIE_NAME] = encode_jwt({'sub': str(user.pk)})
+
+    def post(self, path, body, csrf=None):
+        csrf = csrf or csrf_token_for(self.client.cookies[settings.AUTH_COOKIE_NAME].value)
+        return self.client.post(path, data=json.dumps(body), content_type='application/json', HTTP_X_CSRFTOKEN=csrf)
+
+    def complete(self, user_id=None, csrf=None):
+        return self.post('/api/reception/complete/', {'userId': user_id or self.owner.pk}, csrf)
+
+    def match_rut(self):
+        self.assertEqual(self.post('/api/reception/verify-rut/', {'userId': self.owner.pk, 'rut': '12345670-K'})
+                         .data, {'matches': True})
+
+    def completions(self):
+        return list(ReceptionAccessLog.objects.filter(action='complete')
+                    .values_list('actor__django_user_id', 'target_user_id', 'outcome', 'query'))
+
+
+class ReceptionCompleteTests(ReceptionFlowFixtures):
+    """Closing a reception is logged, and only after this receptionist matched the client's RUT."""
+
+    def test_logs_the_completed_reception_after_a_matching_rut(self):
+        self.match_rut()
+        response = self.complete()
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data, {'completed': True})
+        self.assertEqual(self.completions(), [(self.receptionist.pk, self.owner.pk, 'completed', 'GX-DONE0001')])
+
+    def test_refuses_without_a_recent_matching_rut_from_this_receptionist(self):
+        self.assertEqual(self.complete().status_code, 409)
+        self.post('/api/reception/verify-rut/', {'userId': self.owner.pk, 'rut': '12345678-5'})  # no match
+        self.assertEqual(self.complete().status_code, 409)
+        self.match_rut()
+        ReceptionAccessLog.objects.filter(action='verify_rut').update(
+            created_at=timezone.now() - timedelta(hours=3))
+        self.assertEqual(self.complete().status_code, 409)
+        other = User.objects.create_user(username='done-other-reception')
+        grant_reception_role(other)
+        ReceptionAccessLog.objects.filter(action='verify_rut').update(
+            created_at=timezone.now(), actor=other.app_user)
+        self.assertEqual(self.complete().status_code, 409)
+        self.assertEqual(self.completions(), [])
+
+    def test_needs_a_paid_service(self):
+        domain.Purchase.objects.update(status=domain.PurchaseStatus.objects.get(code='PENDING'))
+        self.match_rut()
+        self.assertEqual(self.complete().status_code, 409)
+        self.assertEqual(self.completions(), [])
+
+    def test_rejects_bad_input_unknown_clients_roles_and_csrf(self):
+        self.match_rut()
+        self.assertEqual(self.post('/api/reception/complete/', {'userId': 'x'}).status_code, 400)
+        self.assertEqual(self.complete(user_id=999999).status_code, 404)
+        self.assertEqual(self.complete(csrf='forged').status_code, 403)
+        self.as_actor(self.owner)
+        self.assertEqual(self.complete().status_code, 403)
+        self.client.cookies.clear()
+        self.assertIn(self.client.post('/api/reception/complete/', {}).status_code, (401, 403))
+        self.assertEqual(self.completions(), [])
+
+
+class ReceptionReceivedTests(ReceptionFlowFixtures):
+    """The team's finished receptions: Sample ID, when, who received it and the current stage only."""
+
+    def received_log(self, *, code='GX-DONE0001', by=None, days_ago=0, user=None):
+        log = ReceptionAccessLog.objects.create(
+            actor=(by or self.receptionist).app_user, action='complete', query=code,
+            target_user=user or self.owner, outcome='completed',
+        )
+        ReceptionAccessLog.objects.filter(pk=log.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
+        return log
+
+    def received(self, **params):
+        return self.client.get('/api/reception/received/', params)
+
+    def test_lists_every_receptionist_newest_first_without_client_data(self):
+        other = User.objects.create_user(username='done-other', first_name='Rita', last_name='Mesón')
+        grant_reception_role(other)
+        self.received_log(days_ago=1)
+        self.received_log(code='GX-OTHER002', by=other)
+        ReceptionAccessLog.objects.create(actor=self.receptionist.app_user, action='search', query='GX-DONE0001',
+                                          target_user=self.owner, outcome='1 result(s)')
+        response = self.received(range='all')
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = response.data['receptions']
+        self.assertEqual([(r['sample_code'], r['received_by'], r['stage']) for r in rows],
+                         [('GX-OTHER002', 'Rita Mesón', 'WAITING_SAMPLE'),
+                          ('GX-DONE0001', 'Raúl Recepción', 'WAITING_SAMPLE')])
+        self.assertEqual(set(rows[0]), {'id', 'at', 'sample_code', 'received_by', 'stage'})
+        self.assertIsNone(response.data['next_before'])
+        self.assertIn('no-store', response['Cache-Control'])
+
+    def test_ranges_and_sample_code_search(self):
+        self.received_log(code='GX-TODAY001')
+        self.received_log(code='GX-WEEK0001', days_ago=3)
+        self.received_log(code='GX-OLD00001', days_ago=10)
+        codes = lambda **p: [r['sample_code'] for r in self.received(**p).data['receptions']]  # noqa: E731
+        self.assertEqual(codes(), ['GX-TODAY001'])  # today by default
+        self.assertEqual(codes(range='week'), ['GX-TODAY001', 'GX-WEEK0001'])
+        self.assertEqual(codes(range='all'), ['GX-TODAY001', 'GX-WEEK0001', 'GX-OLD00001'])
+        self.assertEqual(codes(range='all', q='week'), ['GX-WEEK0001'])
+
+    def test_pages_with_a_cursor(self):
+        for n in range(3):
+            self.received_log(code=f'GX-PAGE000{n}')
+        # the same instant on all three: a time-only cursor would drop the tied rows
+        ReceptionAccessLog.objects.update(created_at=timezone.now())
+        with patch('reception.views.RECEIVED_PAGE', 2):
+            first = self.received(range='all').data
+            self.assertEqual(len(first['receptions']), 2)
+            rest = self.received(range='all', before=first['next_before']).data
+        self.assertEqual(len(rest['receptions']), 1)
+        self.assertIsNone(rest['next_before'])
+        seen = [r['sample_code'] for r in first['receptions'] + rest['receptions']]
+        self.assertEqual(sorted(seen), ['GX-PAGE0000', 'GX-PAGE0001', 'GX-PAGE0002'])
+
+    def test_rejects_bad_input_and_other_roles(self):
+        self.assertEqual(self.received(range='year').status_code, 400)
+        self.assertEqual(self.received(before='yesterday').status_code, 400)
+        self.assertEqual(self.received(before='2026-11-26T10:00:00+00:00_x').status_code, 400)
+        self.as_actor(self.owner)
+        self.assertEqual(self.received().status_code, 403)
+        self.client.cookies.clear()
+        self.assertIn(self.received().status_code, (401, 403))
+
+    def test_search_says_when_the_sample_was_already_received(self):
+        search = lambda: self.client.get('/api/reception/search/', {'sample_code': 'GX-DONE0001'}).data['results'][0]  # noqa: E731
+        self.assertIsNone(search()['last_received'])
+        self.received_log(code='GX-OTHER999')  # another sample of theirs does not count
+        self.assertIsNone(search()['last_received'])
+        log = self.received_log()
+        self.assertEqual(search()['last_received'], {
+            'at': ReceptionAccessLog.objects.get(pk=log.pk).created_at, 'received_by': 'Raúl Recepción',
+        })
