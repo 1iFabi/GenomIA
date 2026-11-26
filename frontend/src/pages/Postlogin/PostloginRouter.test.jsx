@@ -17,6 +17,7 @@ vi.mock('../Admin/AdminOverview', () => ({ default: () => <div data-testid="admi
 vi.mock('../Admin/AdminUsers', () => ({ default: () => <div data-testid="admin-users" /> }));
 vi.mock('../Admin/AdminActivity', () => ({ default: () => <div data-testid="admin-activity" /> }));
 vi.mock('./PostloginAnalyst', () => ({ default: ({ user }) => <div data-testid="analyst-home">{user.id}</div> }));
+vi.mock('./ReceptionReceived', () => ({ default: () => <div data-testid="reception-received" /> }));
 vi.mock('./PostloginReception', () => ({ default: ({ user }) => <div data-testid="reception-home">{user.id}</div> }));
 vi.mock('./AdminVariantsDatabase', () => ({ default: () => <div data-testid="admin-variants" /> }));
 vi.mock('../Enfermedades/Enfermedades', () => ({ default: () => <div data-testid="enfermedades" /> }));
@@ -127,7 +128,6 @@ describe('retired SNP catalog dashboard consumers', () => {
 });
 
 describe.each([
-  ['PostloginReception', '/dashboard'],
 ])('%s logout', (component, path) => {
   it('awaits one shared best-effort logout before navigating home without a direct POST', async () => {
     const { default: Page } = await vi.importActual(`./${component}.jsx`);
@@ -191,6 +191,11 @@ describe('PostloginRouter', () => {
 
     expect(view.querySelector('[data-testid="analyst-home"]')?.textContent).toBe('2');
     expect(apiRequest).not.toHaveBeenCalled();
+  });
+
+  it('routes reception to its received list', async () => {
+    const view = await renderDashboard({ id: 3, roles: ['RECEPCION'] }, '/dashboard/recepcion/recibidas');
+    expect(view.querySelector('[data-testid="reception-received"]')).not.toBeNull();
   });
 
   it('selects the reception dashboard from the passed user role', async () => {

@@ -1,371 +1,310 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { apiRequest, API_ENDPOINTS, clearToken } from '../../config/api';
-import AdminSidebar from '../../components/AdminSidebar/AdminSidebar';
-import SearchSample from '../../components/SearchSample/SearchSample';
-import './PostloginReception.css';
-import { AlertCircle, CheckCircle2, Printer, CheckSquare, X } from 'lucide-react';
-
-import { SkeletonBlock } from '../../components/DashboardSkeleton/DashboardSkeleton';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
+import { Check, CircleCheck, Printer, Search } from 'lucide-react';
+import { apiRequest, API_ENDPOINTS } from '../../config/api';
+import { RECEPTION_ROLE_LABEL, RECEPTION_SECTIONS } from '../../config/adminNav';
+import AdminShell from '../Admin/AdminShell';
+import { printLabel } from './printLabel';
+import { formatWhen } from '../Admin/activityText';
+import { formatRutInput, normalizeRut } from '../../lib/rut';
 
 const STATUS_LABELS = {
   NO_PURCHASED: 'Sin servicio',
+  PENDING: 'Pagado',
   WAITING_SAMPLE: 'Esperando muestra',
   SAMPLE_RECEIVED: 'Muestra recibida',
   PROCESSING: 'En análisis',
   COMPLETED: 'Completado',
 };
-const EMPTY_CHECKLIST = {
-  rut: false,
-  nombre: false,
-  consentimiento: false,
-  entiende: false,
-  muestra: false,
-  etiqueta: false,
-};
+// A guide on screen only: nothing here is saved. The RUT item is ticked by the server's answer.
+const GROUPS = [
+  ['Identidad', [['rut', 'RUT coincide con la cédula'], ['nombre', 'Nombre y apellido coinciden']]],
+  ['Consentimiento', [['consentimiento', 'Consentimiento informado firmado'], ['entiende', 'Entiende el procedimiento']]],
+  ['Muestra', [['muestra', 'Muestra biológica recibida'], ['etiqueta', 'Etiqueta con el Sample ID pegada']]],
+];
+const EMPTY = Object.fromEntries(GROUPS.flatMap(([, items]) => items.map(([key]) => [key, false])));
+const TOTAL = Object.keys(EMPTY).length;
 
-const PostloginReception = ({ user }) => {
-  const navigate = useNavigate();
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [checklist, setChecklist] = useState(EMPTY_CHECKLIST);
-  const [loadingSearch, setLoadingSearch] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [rutInput, setRutInput] = useState('');
+const nameOf = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ') || 'Sin nombre';
+
+const Checklist = ({ client, sampleCode, onDone }) => {
+  const [checks, setChecks] = useState(EMPTY);
+  const [printed, setPrinted] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState('');
+  const [rut, setRut] = useState('');
   const [rutMatches, setRutMatches] = useState(null);
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
-
-  const handleChecklistChange = (item) => {
-    setChecklist((prev) => ({ ...prev, [item]: !prev[item] }));
-  };
-
-  const handleLogout = async () => {
-    try {
-      await clearToken();
-    } catch (err) {
-      console.error('Error al cerrar sesión', err);
-    }
-    navigate('/');
-  };
-
-  const resetMessages = () => {
-    setError('');
-    setInfo('');
-    setChecklist(EMPTY_CHECKLIST);
-    setRutInput('');
-    setRutMatches(null);
-  };
-
-  const search = async (query) => {
-    const params = new URLSearchParams({ sample_code: query.trim() });
-    const response = await apiRequest(`${API_ENDPOINTS.RECEPTION_SEARCH}?${params.toString()}`, { method: 'GET' });
-    if (!response.ok) {
-      setError(response.data?.error || 'No se pudo buscar. Intenta de nuevo.');
-      return null;
-    }
-    return response.data?.results || [];
-  };
-
-  const handleSearch = async (query) => {
-    resetMessages();
-    if (!query?.trim()) {
-      setError('Ingresa un Sample ID para buscar.');
-      return;
-    }
-    setLoadingSearch(true);
-    const found = await search(query);
-    setLoadingSearch(false);
-    if (found === null) return;
-    if (found.length === 1) {
-      setSelectedUser(found[0]);
-    } else {
-      setSelectedUser(null);
-      setInfo('No se encontró ningún cliente con ese Sample ID.');
-    }
-  };
-
-  const handleConfirmPayment = async () => {
-    resetMessages();
-    setConfirming(true);
-    const response = await apiRequest(API_ENDPOINTS.CONFIRM_PAYMENT, {
-      method: 'POST',
-      body: JSON.stringify({ userId: selectedUser.user_id }),
-    });
-    if (!response.ok) {
-      setConfirming(false);
-      setError(response.data?.error || 'No se pudo confirmar el pago.');
-      return;
-    }
-    const { sampleCode, sampleEmailSent } = response.data;
-    const refreshed = await search(sampleCode);
-    setConfirming(false);
-    if (refreshed?.length === 1) setSelectedUser(refreshed[0]);
-    setInfo(sampleEmailSent
-      ? `Pago confirmado. Sample ID ${sampleCode} enviado al correo del cliente.`
-      : `Pago confirmado. Sample ID ${sampleCode}. No se pudo enviar el correo: entrégaselo al cliente.`);
-  };
+  const [rutError, setRutError] = useState('');
+  const done = Object.values(checks).filter(Boolean).length;
+  const ready = done === TOTAL;
+  const validRut = normalizeRut(rut);
+  // Only call it invalid once a whole RUT (7+ body digits and a check digit) is typed.
+  const rutInvalid = !validRut && rut.includes('-') && rut.split('-')[0].replace(/\D/g, '').length >= 7;
 
   // The RUT is never sent to the browser (Ley 21.719): reception types it and the backend answers match/no match.
-  const handleVerifyRut = async () => {
-    setError('');
+  const verifyRut = async (event) => {
+    event.preventDefault();
+    if (!validRut) return;
+    setRutError('');
     const response = await apiRequest(API_ENDPOINTS.RECEPTION_VERIFY_RUT, {
       method: 'POST',
-      body: JSON.stringify({ userId: selectedUser.user_id, rut: rutInput.trim() }),
+      body: JSON.stringify({ userId: client.user_id, rut: validRut }),
     });
     if (!response.ok) {
-      setError(response.data?.error || response.data?.detail || 'No se pudo verificar el RUT.');
+      setRutError(response.data?.error || response.data?.detail || 'No se pudo verificar el RUT.');
       return;
     }
     setRutMatches(response.data.matches);
-    setChecklist((prev) => ({ ...prev, rut: response.data.matches }));
+    setChecks((prev) => ({ ...prev, rut: response.data.matches }));
   };
 
-  const sampleCode = selectedUser?.service_samples?.[0]?.sample_code || selectedUser?.client_code || '';
-  const statusCode = selectedUser?.service_request_status || selectedUser?.service_status;
-  const hasService = Boolean(selectedUser?.service_request_status);
+  const print = () => {
+    printLabel(sampleCode, nameOf(client));
+    setPrinted(true);
+  };
 
-  const handlePrint = () => {
-    if (!sampleCode) return;
-    const win = window.open('', 'PRINT', 'height=480,width=320');
-    if (!win) return;
-
-    const printDocument = win.document;
-    const name = [selectedUser.first_name || '', selectedUser.last_name || '']
-      .filter(Boolean)
-      .join(' ')
-      .trim();
-    const style = printDocument.createElement('style');
-    style.textContent = `
-      body { font-family: Arial, sans-serif; padding: 16px; }
-      .card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; text-align: center; }
-      .code { font-size: 22px; font-weight: 800; letter-spacing: 1px; margin: 8px 0; }
-      .meta { font-size: 13px; color: #4b5563; }
-    `;
-    printDocument.head.appendChild(style);
-    printDocument.title = 'Etiqueta SampleCode';
-
-    const createTextElement = (tagName, className, text) => {
-      const element = printDocument.createElement(tagName);
-      if (className) element.className = className;
-      element.textContent = text;
-      return element;
-    };
-
-    const card = printDocument.createElement('div');
-    card.className = 'card';
-    card.append(
-      createTextElement('div', '', 'SampleCode'),
-      createTextElement('div', 'code', sampleCode),
-      createTextElement('div', 'meta', name || 'Usuario'),
-    );
-    printDocument.body.appendChild(card);
-
-    const printAndClose = () => {
-      win.print();
-      win.close();
-    };
-    if (printDocument.readyState === 'complete') {
-      setTimeout(printAndClose, 0);
-    } else {
-      win.addEventListener('load', printAndClose, { once: true });
+  // Logged on the server; it also refuses unless this receptionist matched the client's RUT.
+  const finish = async () => {
+    setFinishing(true);
+    setFinishError('');
+    const response = await apiRequest(API_ENDPOINTS.RECEPTION_COMPLETE, {
+      method: 'POST',
+      body: JSON.stringify({ userId: client.user_id }),
+    });
+    setFinishing(false);
+    if (!response.ok) {
+      setFinishError(response.data?.error || 'No se pudo registrar la recepción.');
+      return;
     }
-    printDocument.close();
+    onDone();
   };
 
-  const displayName = useMemo(() => {
-    const candidates = [
-      user?.first_name,
-      user?.firstName,
-      user?.name,
-      user?.username,
-      user?.email,
-    ];
-    return candidates.find(Boolean) || 'Recepción';
-  }, [user]);
+  const rutStatus = rutMatches === true ? ['ok', 'Coincide'] : rutMatches === false ? ['bad', 'No coincide'] : ['wait', 'Sin verificar'];
 
   return (
-    <div className="postlogin-reception">
-      <aside className="postlogin-reception__sidebar">
-        <AdminSidebar onLogout={handleLogout} user={user} showNavItems={false} />
-      </aside>
-      <main className="postlogin-reception__main">
-        <header className="postlogin-reception__header">
-          <div className="postlogin-reception__headline">
-            <h1 className="postlogin-reception__title">Bienvenido/a {displayName}</h1>
-            <p className="postlogin-reception__subtitle">
-              Busca al cliente por su Sample ID para confirmar su pago o recibir su muestra.
-            </p>
-          </div>
-        </header>
+    <section className="adm-sheet rcp-checklist" aria-labelledby="rcp-checklist">
+      <div className="adm-sheet__head">
+        <h2 id="rcp-checklist">Checklist de recepción</h2>
+        <span className="rcp-progress" aria-live="polite">{done} de {TOTAL}</span>
+      </div>
+      <div className="rcp-bar" aria-hidden="true"><i style={{ '--done': done / TOTAL }} /></div>
 
-        <div className="reception-content">
-          <div className="reception-search-container">
-            <SearchSample onSearch={handleSearch} loading={loadingSearch} />
-            {error && (
-              <div className="reception-alert reception-alert--error">
-                <AlertCircle size={16} />
-                <span>{error}</span>
-                <button onClick={resetMessages} className="reception-alert__close">
-                  <X size={16} />
-                </button>
+      <ol className="rcp-steps">
+        {GROUPS.map(([title, items], n) => {
+          const groupDone = items.every(([key]) => checks[key]);
+          return (
+            <li key={title} className={groupDone ? 'rcp-step is-done' : 'rcp-step'}>
+              <div className="rcp-step__head">
+                <span className="rcp-step__num" aria-hidden="true">{groupDone ? <Check size={14} strokeWidth={3} /> : n + 1}</span>
+                <h3>{title}</h3>
               </div>
-            )}
-            {info && (
-              <div className="reception-alert reception-alert--info">
-                <CheckCircle2 size={16} />
-                <span>{info}</span>
-                <button onClick={resetMessages} className="reception-alert__close">
-                  <X size={16} />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {loadingSearch ? (
-            <div className="reception-details" aria-hidden="true">
-              <div className="reception-user-card reception-skeleton">
-                <div className="reception-user-card__header">
-                  <div>
-                    <SkeletonBlock className="reception-skeleton__field-label" />
-                    <SkeletonBlock className="reception-skeleton__code" />
-                  </div>
-                  <SkeletonBlock className="reception-skeleton__badge" />
-                </div>
-                <div className="reception-user-card__body">
-                  <SkeletonBlock className="reception-skeleton__field-label" />
-                  <SkeletonBlock className="reception-skeleton__patient" />
-                </div>
-              </div>
-              <div className="reception-checklist-card reception-skeleton">
-                <SkeletonBlock className="reception-skeleton__title" />
-                <div className="reception-checklist">
-                  {[0, 1, 2].map((group) => (
-                    <div key={group} className="reception-checklist-group">
-                      <SkeletonBlock className="reception-skeleton__group-title" />
-                      {[0, 1].map((item) => (
-                        <div key={item} className="reception-skeleton__check-row">
-                          <SkeletonBlock className="reception-skeleton__check-icon" />
-                          <SkeletonBlock className="reception-skeleton__check-label" />
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : selectedUser ? (
-            <div className="reception-details">
-              <div className="reception-user-card">
-                <div className="reception-user-card__header">
-                  <div>
-                    <p className="reception-user-card__label">Sample ID</p>
-                    <h2 className="reception-user-card__code">{sampleCode || '—'}</h2>
-                  </div>
-                  <span className={`reception-badge ${hasService ? 'reception-badge--pending' : 'reception-badge--default'}`}>
-                    {STATUS_LABELS[statusCode] || statusCode}
-                  </span>
-                </div>
-                <div className="reception-user-card__body">
-                  <div className="reception-user-card__row">
-                    <div>
-                      <p className="reception-user-card__label">Paciente</p>
-                      <p className="reception-user-card__value">
-                        {(selectedUser.first_name || '')} {(selectedUser.last_name || '')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                {!hasService && (
-                  <div className="reception-checklist-card__actions">
-                    <button
-                      className="reception-btn reception-btn--primary"
-                      onClick={handleConfirmPayment}
-                      disabled={confirming}
-                    >
-                      {confirming ? 'Confirmando…' : 'Confirmar pago'}
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {hasService && (
-                <div className="reception-checklist-card">
-                  <h3 className="reception-checklist-card__title">Checklist de recepción</h3>
-                  <div className="reception-checklist">
-                    <div className="reception-checklist-group">
-                      <h4 className="reception-checklist-group__title">Verificación de Identidad (Cédula vs. Sistema)</h4>
-                      <form
-                        className="reception-rut-check"
-                        onSubmit={(event) => { event.preventDefault(); handleVerifyRut(); }}
-                      >
+              <div className="rcp-step__items">
+                {items.map(([key, label]) => (
+                  <Fragment key={key}>
+                    <label className={checks[key] ? 'rcp-check is-on' : 'rcp-check'}>
+                      <input
+                        type="checkbox"
+                        checked={checks[key]}
+                        disabled={key === 'rut'}
+                        onChange={() => setChecks((prev) => ({ ...prev, [key]: !prev[key] }))}
+                      />
+                      <span className="rcp-box" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
+                      <span className="rcp-check__text">{label}</span>
+                      {key === 'rut' && <span className={`rcp-pill rcp-pill--${rutStatus[0]}`}>{rutStatus[1]}</span>}
+                    </label>
+                    {key === 'rut' && (
+                      <form className="rcp-rut" onSubmit={verifyRut}>
                         <input
                           type="text"
-                          className="search-sample-input"
-                          placeholder="RUT de la cédula (12345678-K)"
+                          inputMode="text"
+                          autoComplete="off"
+                          maxLength={12}
                           aria-label="RUT de la cédula"
-                          value={rutInput}
-                          onChange={(event) => { setRutInput(event.target.value); setRutMatches(null); }}
+                          aria-invalid={rutInvalid}
+                          placeholder="12.345.678-K"
+                          value={rut}
+                          onChange={(e) => { setRut(formatRutInput(e.target.value)); setRutMatches(null); setRutError(''); setChecks((prev) => ({ ...prev, rut: false })); }}
                         />
-                        <button type="submit" className="reception-btn reception-btn--ghost" disabled={!rutInput.trim()}>
-                          Verificar RUT
-                        </button>
+                        <button type="submit" className="rcp-ghost" disabled={!validRut}>Verificar</button>
+                        {(rutInvalid || rutMatches === false || rutError) && (
+                          <p className="adm-msg adm-msg--error" role="alert">
+                            {rutInvalid ? 'RUT inválido: revisa el dígito verificador.' : rutError || 'El RUT no coincide con el de la cuenta.'}
+                          </p>
+                        )}
                       </form>
-                      <label className={`reception-checkbox ${checklist.rut ? 'reception-checkbox--checked' : ''}`}>
-                        <input type="checkbox" checked={checklist.rut} readOnly disabled />
-                        <div className="reception-checkbox__icon"><CheckSquare size={14} /></div>
-                        <span className="reception-checkbox__label">
-                          {rutMatches === false ? 'El RUT no coincide' : 'RUT Coincide'}
-                        </span>
-                      </label>
-                      <label className={`reception-checkbox ${checklist.nombre ? 'reception-checkbox--checked' : ''}`}>
-                        <input type="checkbox" checked={checklist.nombre} onChange={() => handleChecklistChange('nombre')} />
-                        <div className="reception-checkbox__icon"><CheckSquare size={14} /></div>
-                        <span className="reception-checkbox__label">Nombre y Apellido Coinciden</span>
-                      </label>
-                    </div>
-                    <div className="reception-checklist-group">
-                      <h4 className="reception-checklist-group__title">Verificación de Consentimiento</h4>
-                      <label className={`reception-checkbox ${checklist.consentimiento ? 'reception-checkbox--checked' : ''}`}>
-                        <input type="checkbox" checked={checklist.consentimiento} onChange={() => handleChecklistChange('consentimiento')} />
-                        <div className="reception-checkbox__icon"><CheckSquare size={14} /></div>
-                        <span className="reception-checkbox__label">Consentimiento Informado Firmado</span>
-                      </label>
-                      <label className={`reception-checkbox ${checklist.entiende ? 'reception-checkbox--checked' : ''}`}>
-                        <input type="checkbox" checked={checklist.entiende} onChange={() => handleChecklistChange('entiende')} />
-                        <div className="reception-checkbox__icon"><CheckSquare size={14} /></div>
-                        <span className="reception-checkbox__label">Paciente entiende el procedimiento</span>
-                      </label>
-                    </div>
-                    <div className="reception-checklist-group">
-                      <h4 className="reception-checklist-group__title">Etiquetado de Muestra</h4>
-                      <label className={`reception-checkbox ${checklist.muestra ? 'reception-checkbox--checked' : ''}`}>
-                        <input type="checkbox" checked={checklist.muestra} onChange={() => handleChecklistChange('muestra')} />
-                        <div className="reception-checkbox__icon"><CheckSquare size={14} /></div>
-                        <span className="reception-checkbox__label">Muestra biológica recepcionada</span>
-                      </label>
-                      <label className={`reception-checkbox ${checklist.etiqueta ? 'reception-checkbox--checked' : ''}`}>
-                        <input type="checkbox" checked={checklist.etiqueta} onChange={() => handleChecklistChange('etiqueta')} />
-                        <div className="reception-checkbox__icon"><CheckSquare size={14} /></div>
-                        <span className="reception-checkbox__label">Etiqueta con SampleID impresa y adherida</span>
-                      </label>
-                    </div>
-                  </div>
-                  <div className="reception-checklist-card__actions">
-                    <button
-                      className="reception-btn reception-btn--ghost"
-                      onClick={handlePrint}
-                      disabled={!sampleCode}
-                    >
-                      <Printer size={16} /> Imprimir etiqueta
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : null}
+                    )}
+                  </Fragment>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="rcp-foot">
+        <button type="button" className={printed ? 'rcp-ghost' : 'adm-save'} disabled={!ready || !sampleCode} onClick={print}>
+          <Printer size={16} aria-hidden="true" /> Imprimir etiqueta
+        </button>
+        <button type="button" className={printed ? 'adm-save' : 'rcp-ghost'} disabled={!ready || !printed || finishing} onClick={finish}>
+          {finishing ? 'Registrando…' : 'Finalizar recepción'}
+        </button>
+        <p className="adm-muted" aria-live="polite">
+          {!ready
+            ? `Completa los 6 puntos para imprimir la etiqueta (faltan ${TOTAL - done}).`
+            : printed
+              ? 'Pega la etiqueta en el tubo y finaliza la recepción.'
+              : 'Todo listo: imprime la etiqueta.'}
+        </p>
+        {finishError && <p className="adm-msg adm-msg--error rcp-foot__error" role="alert">{finishError}</p>}
+      </div>
+    </section>
+  );
+};
+
+const PostloginReception = () => {
+  const [query, setQuery] = useState('');
+  // idle | empty | loading | error | none | found
+  const [state, setState] = useState({ status: 'idle' });
+  const [confirming, setConfirming] = useState(false);
+  const [message, setMessage] = useState(null);
+  const searchInput = useRef(null);
+  const focusSearch = useRef(false);
+
+  // "Atender al siguiente" hands the cursor back to the search box once it is rendered again.
+  useEffect(() => {
+    if (focusSearch.current) {
+      focusSearch.current = false;
+      searchInput.current?.focus();
+    }
+  });
+
+  const next = () => {
+    setQuery('');
+    setMessage(null);
+    setState({ status: 'idle' });
+    focusSearch.current = true;
+  };
+
+  const lookup = async (code) => {
+    const params = new URLSearchParams({ sample_code: code });
+    const response = await apiRequest(`${API_ENDPOINTS.RECEPTION_SEARCH}?${params.toString()}`, { method: 'GET' });
+    return response.ok ? response.data?.results || [] : null;
+  };
+
+  const search = async (raw) => {
+    const code = raw.trim();
+    setMessage(null);
+    if (!code) {
+      setState({ status: 'empty' });
+      return;
+    }
+    setState({ status: 'loading', code });
+    const found = await lookup(code);
+    if (found === null) setState({ status: 'error', code });
+    else if (found.length === 1) setState({ status: 'found', code, client: found[0] });
+    else setState({ status: 'none', code });
+  };
+
+  const confirmPayment = async () => {
+    setMessage(null);
+    setConfirming(true);
+    const response = await apiRequest(API_ENDPOINTS.CONFIRM_PAYMENT, {
+      method: 'POST',
+      body: JSON.stringify({ userId: state.client.user_id }),
+    });
+    if (!response.ok) {
+      setConfirming(false);
+      setMessage({ error: true, text: response.data?.error || 'No se pudo confirmar el pago.' });
+      return;
+    }
+    const { sampleCode, sampleEmailSent } = response.data;
+    const refreshed = await lookup(sampleCode);
+    setConfirming(false);
+    if (refreshed?.length === 1) setState({ status: 'found', code: sampleCode, client: refreshed[0] });
+    setMessage({
+      error: false,
+      text: sampleEmailSent
+        ? `Pago confirmado. Sample ID ${sampleCode} enviado al correo del cliente.`
+        : `Pago confirmado. Sample ID ${sampleCode}. No se pudo enviar el correo: entrégaselo al cliente.`,
+    });
+  };
+
+  const { status, client } = state;
+  const sampleCode = client?.service_samples?.[0]?.sample_code || client?.client_code || '';
+  const hasService = Boolean(client?.service_request_status);
+  const stage = client?.service_request_status || client?.service_status;
+
+  return (
+    <AdminShell
+      sections={RECEPTION_SECTIONS}
+      section="reception"
+      role={RECEPTION_ROLE_LABEL}
+      lede="Busca al cliente por su Sample ID para confirmar su pago o recibir su muestra."
+      note="Recepción. Las búsquedas, las verificaciones de RUT y las recepciones finalizadas quedan registradas."
+    >
+      <form className="rcp-search" role="search" onSubmit={(e) => { e.preventDefault(); search(query); }}>
+        <label className="pgx-search">
+          <Search size={18} aria-hidden="true" />
+          <span className="pgx-sr">Sample ID</span>
+          <input ref={searchInput} type="text" value={query} placeholder="Sample ID, por ejemplo GX-09F3AA69" autoComplete="off" spellCheck="false"
+            onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <button type="submit" className="adm-save" disabled={status === 'loading'}>Buscar</button>
+      </form>
+
+      {status === 'empty' && <p className="adm-msg adm-msg--error rcp-note" role="alert">Ingresa un Sample ID para buscar.</p>}
+      {status === 'none' && <p className="adm-msg rcp-note" role="status">No hay ningún cliente con el Sample ID {state.code}.</p>}
+      {status === 'error' && (
+        <div className="pgx-status rcp-note">
+          <p role="alert">No se pudo buscar. Revisa la conexión e intenta de nuevo.</p>
+          <button type="button" className="pgx-retry" onClick={() => search(state.code)}>Reintentar</button>
         </div>
-      </main>
-    </div>
+      )}
+      {status === 'loading' && (
+        <div className="adm-sheet" role="status" aria-busy="true">
+          <span className="pgx-sr">Buscando muestra…</span>
+          {['30%', '55%', '40%'].map((w) => <span key={w} className="pgx-skel" style={{ '--w': w }} aria-hidden="true" />)}
+        </div>
+      )}
+
+      {status === 'found' && (
+        <>
+          <section className="adm-sheet rcp-card" aria-label="Cliente">
+            <dl className="rcp-facts">
+              <div className="rcp-facts__code"><dt>Sample ID</dt><dd className="rcp-code">{sampleCode || '—'}</dd></div>
+              <div><dt>Estado</dt><dd>{STATUS_LABELS[stage] || stage}</dd></div>
+              <div><dt>Paciente</dt><dd>{nameOf(client)}</dd></div>
+            </dl>
+            {client.last_received && (
+              <p className="rcp-already" role="note">
+                Ya se recibió este Sample ID el {formatWhen(client.last_received.at)}, por {client.last_received.received_by}.
+                Revisa que no sea un tubo repetido antes de volver a recibirlo.
+              </p>
+            )}
+            {!hasService && (
+              <button type="button" className="adm-save" onClick={confirmPayment} disabled={confirming}>
+                {confirming ? 'Confirmando…' : 'Confirmar pago'}
+              </button>
+            )}
+            {message && <p className={message.error ? 'adm-msg adm-msg--error' : 'adm-msg'} role="status">{message.text}</p>}
+          </section>
+          {hasService && (
+            <Checklist key={client.user_id} client={client} sampleCode={sampleCode}
+              onDone={() => setState({ status: 'done', code: sampleCode, client })} />
+          )}
+        </>
+      )}
+
+      {status === 'done' && (
+        <section className="adm-sheet rcp-done" aria-labelledby="rcp-done" role="status">
+          <CircleCheck size={28} aria-hidden="true" />
+          <div>
+            <h2 id="rcp-done">Recepción completa</h2>
+            <p>La recepción de <b>{state.code}</b> quedó registrada. Entrega el tubo al laboratorio.</p>
+          </div>
+          <button type="button" className="adm-save" onClick={next}>Atender al siguiente</button>
+        </section>
+      )}
+    </AdminShell>
   );
 };
 

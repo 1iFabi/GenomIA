@@ -9,13 +9,17 @@ import '../Farmacogenetica/Farmacogenetica.css';
 import './Admin.css';
 
 /**
- * One admin page laid out like a result module: the module bar with the admin's sections, the
+ * One staff page laid out like a result module: the module bar with the role's sections, the
  * section's title, its sheets and the small closing note. Colours come from the section (adminNav).
+ * Defaults are the admin's; reception passes its own sections, role label and note.
  */
-const AdminShell = ({ section, lede, children }) => {
+const AdminShell = ({
+  section, lede, children, sections = ADMIN_SECTIONS, role = ADMIN_ROLE_LABEL,
+  note = 'Panel de administración. Los accesos a datos personales quedan registrados.',
+}) => {
   const { user } = useSession();
   const navigate = useNavigate();
-  const page = ADMIN_SECTIONS.find((s) => s.key === section) ?? ADMIN_SECTIONS[0];
+  const page = sections.find((s) => s.key === section) ?? sections[0];
 
   const handleLogout = async () => {
     await clearToken();
@@ -25,7 +29,7 @@ const AdminShell = ({ section, lede, children }) => {
   return (
     <div className="adm-layout" style={{ '--ink': page.ink, '--tint': page.tint, '--rung': page.rung }}>
       <main className="adm-main">
-        <ResultsBar user={user} onLogout={handleLogout} modules={ADMIN_SECTIONS} back={false} accountRole={ADMIN_ROLE_LABEL} />
+        <ResultsBar user={user} onLogout={handleLogout} modules={sections} back={false} accountRole={role} />
         <div className="pgx adm">
           <header className="pgx-hero">
             <ModuleTitle className="pgx-title" moduleKey={page.key} title={page.title} />
@@ -33,7 +37,7 @@ const AdminShell = ({ section, lede, children }) => {
           </header>
           {children}
           <footer className="pgx-foot">
-            <p>Panel de administración. Los accesos a datos personales quedan registrados.</p>
+            <p>{note}</p>
           </footer>
         </div>
       </main>

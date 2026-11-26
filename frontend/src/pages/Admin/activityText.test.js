@@ -13,6 +13,8 @@ describe('describeEvent', () => {
   it('names reception look-ups and status changes', () => {
     expect(describeEvent({ kind: 'reception', action: 'search' })).toBe('Buscó un cliente por Sample ID');
     expect(describeEvent({ kind: 'reception', action: 'verify_rut' })).toBe('Verificó un RUT');
+    expect(describeEvent({ kind: 'reception', action: 'complete' })).toBe('Completó la recepción');
+    expect(outcomeText('completed')).toBe('Completada');
     expect(describeEvent({ kind: 'status', action: 'PROCESSING' })).toBe('Movió el servicio a En proceso');
     expect(describeEvent({ kind: 'status', action: 'OTRA' })).toBe('Movió el servicio a OTRA');
   });

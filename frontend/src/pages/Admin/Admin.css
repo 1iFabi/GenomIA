@@ -356,3 +356,351 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Reception (PostloginReception): search on top, the client's sheet, then the on-screen checklist. */
+.rcp-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1.5rem;
+}
+
+.rcp-search .pgx-search {
+  flex: 1 1 18rem;
+  max-width: 32rem;
+}
+
+.rcp-note {
+  margin-top: 1rem;
+}
+
+.rcp-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  gap: 1rem 2rem;
+  margin: 0 0 1.25rem;
+}
+
+.rcp-facts dt {
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.rcp-facts dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.rcp-facts .rcp-code {
+  font-size: 1.75rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.rcp-card .adm-msg {
+  margin-top: 0.75rem;
+}
+
+.rcp-progress {
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rcp-bar {
+  height: 0.375rem;
+  margin: -0.25rem 0 1.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.rcp-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--rung);
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+  transition: transform 0.4s var(--ease);
+}
+
+.rcp-steps {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rcp-step__head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.5rem;
+}
+
+.rcp-step__head h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.rcp-step__num {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.rcp-step.is-done .rcp-step__num {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+/* items sit under the step title, indented to the number's edge */
+.rcp-step__items {
+  display: grid;
+  gap: 0.375rem;
+  padding-left: 2.25rem;
+}
+
+.rcp-check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: white;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.rcp-check:hover {
+  border-color: color-mix(in srgb, var(--ink) 35%, var(--line));
+}
+
+.rcp-check.is-on {
+  border-color: color-mix(in srgb, var(--rung) 45%, var(--line));
+  background: color-mix(in srgb, var(--tint) 70%, white);
+}
+
+.rcp-check:has(input:disabled) {
+  cursor: default;
+}
+
+.rcp-check:has(input:disabled):hover {
+  border-color: var(--line);
+}
+
+/* the real checkbox stays for keyboard and screen readers, drawn by .rcp-box */
+.rcp-check input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rcp-check:has(input:focus-visible) {
+  outline: 2px solid var(--rung);
+  outline-offset: 2px;
+}
+
+.rcp-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 35%, var(--line));
+  border-radius: 0.4rem;
+  color: transparent;
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.rcp-check.is-on .rcp-box {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+.rcp-check__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.rcp-pill {
+  flex: none;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.rcp-pill--wait {
+  background: var(--paper);
+  color: var(--soft);
+}
+
+.rcp-pill--ok {
+  background: #dcefe2;
+  color: #1d5a33;
+}
+
+.rcp-pill--bad {
+  background: #f6dcd8;
+  color: #a1261b;
+}
+
+.rcp-rut {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.125rem 0 0.375rem;
+  padding-left: 2.125rem;
+}
+
+.rcp-rut input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 13rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.rcp-rut input[aria-invalid="true"] {
+  border-color: #a1261b;
+}
+
+.rcp-rut .adm-msg {
+  flex-basis: 100%;
+}
+
+.rcp-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rcp-ghost:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rcp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.rcp-foot .adm-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rcp-foot p {
+  margin: 0;
+}
+
+@container (max-width: 40rem) {
+  .rcp-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rcp-step__items,
+  .rcp-rut {
+    padding-left: 0;
+  }
+}
+
+.rcp-foot__error {
+  flex-basis: 100%;
+}
+
+.rcp-done {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem 1.25rem;
+}
+
+.rcp-done > svg {
+  color: #1d5a33;
+}
+
+.rcp-done h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.rcp-done p {
+  margin: 0.25rem 0 0;
+  color: var(--soft);
+}
+
+@container (max-width: 40rem) {
+  .rcp-done {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rcp-done .adm-save {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+.rcp-already {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--rung);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  font-size: 0.9375rem;
+}
+
+/* Recibidas: the Sample ID leads each row */
+.rcv-code {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rcv-row td {
+  padding-block: 0.875rem;
+}

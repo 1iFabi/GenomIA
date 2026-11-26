@@ -7,3 +7,11 @@ export const ADMIN_SECTIONS = [
 ];
 
 export const ADMIN_ROLE_LABEL = 'Administrador GenomIA';
+
+// Reception: the desk (search + checklist) and the team's received list, each in its own tone.
+export const RECEPTION_SECTIONS = [
+  { key: 'reception', name: 'Recepción', title: 'Recepción', href: '/dashboard', tint: '#F4EADB', ink: '#3A2814', rung: '#C08A45' },
+  { key: 'reception_received', name: 'Recibidas', title: 'Recibidas', href: '/dashboard/recepcion/recibidas', tint: '#E3EDE0', ink: '#1E3420', rung: '#5E9A55' },
+];
+
+export const RECEPTION_ROLE_LABEL = 'Recepción GenomIA';

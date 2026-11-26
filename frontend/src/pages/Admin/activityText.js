@@ -6,7 +6,7 @@ export const STAGE_NAMES = {
   COMPLETED: 'Completado',
 };
 
-const OUTCOMES = { match: 'Coincide', no_match: 'No coincide' };
+const OUTCOMES = { match: 'Coincide', no_match: 'No coincide', completed: 'Completada' };
 
 export const outcomeText = (outcome) => (outcome ? OUTCOMES[outcome] ?? outcome : '');
 
@@ -15,7 +15,10 @@ export const describeEvent = ({ kind, action, actor, subject }) => {
     if (action === 'ancestry_cohort') return 'Abrió la cohorte de ancestría';
     return actor?.id === subject?.id ? 'Abrió sus resultados' : 'Abrió los resultados de otra persona';
   }
-  if (kind === 'reception') return action === 'verify_rut' ? 'Verificó un RUT' : 'Buscó un cliente por Sample ID';
+  if (kind === 'reception') {
+    if (action === 'complete') return 'Completó la recepción';
+    return action === 'verify_rut' ? 'Verificó un RUT' : 'Buscó un cliente por Sample ID';
+  }
   return `Movió el servicio a ${STAGE_NAMES[action] ?? action}`;
 };
 

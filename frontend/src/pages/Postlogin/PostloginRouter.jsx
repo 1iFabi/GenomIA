@@ -4,6 +4,7 @@ import DashboardSkeleton from '../../components/DashboardSkeleton/DashboardSkele
 import PostloginUser from './PostloginUser';
 import PostloginAnalyst from './PostloginAnalyst';
 import PostloginReception from './PostloginReception';
+import ReceptionReceived from './ReceptionReceived';
 import AdminOverview from '../Admin/AdminOverview';
 import AdminUsers from '../Admin/AdminUsers';
 import AdminActivity from '../Admin/AdminActivity';
@@ -42,6 +43,7 @@ const PostloginRouter = ({ user }) => {
     return (
       <Routes>
         <Route path="/" element={<PostloginReception user={user} />} />
+        <Route path="recepcion/recibidas" element={<ReceptionReceived />} />
       </Routes>
     );
   }

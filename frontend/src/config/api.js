@@ -27,6 +27,8 @@ export const API_ENDPOINTS = {
   ANCESTRY_COHORT: `${API_BASE}/genoma/v1/results/ancestry-cohort/`,
   RECEPTION_SEARCH: `${API_BASE}/reception/search/`,
   RECEPTION_VERIFY_RUT: `${API_BASE}/reception/verify-rut/`,
+  RECEPTION_COMPLETE: `${API_BASE}/reception/complete/`,
+  RECEPTION_RECEIVED: `${API_BASE}/reception/received/`,
   CONFIRM_PAYMENT: `${API_BASE}/services/payments/`,
   SERVICE_REQUESTS: `${API_BASE}/services/requests/`,
 };
