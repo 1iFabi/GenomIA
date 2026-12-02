@@ -67,6 +67,18 @@
   color: var(--tour-tint);
 }
 
+/* "Omitir": a plain word, quieter than Anterior / Siguiente, set apart from them */
+.driver-popover.module-tour .driver-popover-footer .module-tour__skip {
+  margin: 0 auto 0 0.625rem;
+  padding-inline: 0.25rem;
+  border-color: transparent;
+  color: color-mix(in srgb, var(--tour-ink) 70%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.driver-popover.module-tour .driver-popover-footer .module-tour__skip:hover { color: var(--tour-ink); }
+
 .driver-popover.module-tour .driver-popover-footer button:focus-visible {
   outline: 2px solid var(--tour-rung);
   outline-offset: 2px;

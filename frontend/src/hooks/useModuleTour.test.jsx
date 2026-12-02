@@ -68,6 +68,27 @@ describe('useModuleTour', () => {
     expect(localStorage.getItem('genomia.tour.traits.7')).toBe('seen');
   });
 
+  it('offers "Omitir" on every step but the last, and it ends the tour for good', async () => {
+    await render({});
+    const popover = () => {
+      const wrapper = document.createElement('div');
+      const footerButtons = document.createElement('div');
+      wrapper.appendChild(footerButtons);
+      return { wrapper, footerButtons };
+    };
+    const first = popover();
+    config.onPopoverRender(first, { config, state: { activeIndex: 0 } });
+    const skip = first.footerButtons.querySelector('button');
+    expect(skip.textContent).toBe('Omitir');
+    expect(first.footerButtons.firstChild).toBe(skip); // before Anterior / Siguiente
+    skip.click();
+    expect(instance.destroy).toHaveBeenCalledOnce();
+
+    const last = popover();
+    config.onPopoverRender(last, { config, state: { activeIndex: config.steps.length - 1 } });
+    expect(last.footerButtons.querySelector('button')).toBeNull(); // "Listo" already ends it
+  });
+
   it('waits for the data, a user and something to show before starting by itself', async () => {
     await render({ ready: false });
     await render({ userId: null });

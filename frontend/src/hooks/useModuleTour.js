@@ -63,10 +63,19 @@ export const useModuleTour = (moduleKey, ready, userId) => {
         element,
         popover: { title: step.title, description: step.text, side: step.side, align: step.align },
       })),
-      onPopoverRender: (popover) => {
+      onPopoverRender: (popover, { state }) => {
         popover.wrapper.style.setProperty('--tour-ink', colours.ink || '#0f2341');
         popover.wrapper.style.setProperty('--tour-tint', colours.tint || '#e3ecfa');
         popover.wrapper.style.setProperty('--tour-rung', colours.rung || '#4f8fd6');
+        // a worded way out beside the small ×; the last step's "Listo" already is one
+        if (state.activeIndex < found.length - 1) {
+          const skip = document.createElement('button');
+          skip.type = 'button';
+          skip.className = 'module-tour__skip';
+          skip.textContent = 'Omitir';
+          skip.addEventListener('click', () => tour.destroy());
+          popover.footerButtons.prepend(skip);
+        }
       },
       // done, skipped or closed: it does not open by itself again
       onDestroyed: () => {
