@@ -8,41 +8,25 @@ const percent = (proportion) => `${(proportion * 100).toFixed(1)}%`;
 const countries = (n) => `${n} ${n === 1 ? 'país' : 'países'}`;
 
 // The phone's way through the globe, with what the desktop panel shows: one card per continent, swiped
-// sideways. The card in the middle turns the globe to its continent; a country opens its detail in place.
+// sideways to browse. Tapping a card turns the globe to its continent (swiping alone never does, so the
+// page opens on the whole world); a country opens its detail in place.
 const ContinentDeck = ({
   continents, shapes, groups, active, selectedRow, selectedRank, cohort,
   onPick, onOpenCountry, onBack, onRequestCohort,
 }) => {
   const deck = useRef(null);
-  const steering = useRef(null);
   const at = continents.findIndex((continent) => continent.key === active);
   const step = () => {
     const [first, second] = deck.current?.children || [];
     return second ? second.offsetLeft - first.offsetLeft : first?.offsetWidth || 0;
   };
 
-  const onScroll = () => {
-    const el = deck.current, w = step();
-    if (!el || !w) return;
-    if (steering.current) {
-      clearTimeout(steering.current);
-      steering.current = setTimeout(() => { steering.current = null; }, 140);
-      return;
-    }
-    const i = Math.max(0, Math.min(continents.length - 1, Math.round(el.scrollLeft / w)));
-    if (i !== at) onPick(continents[i].key);
-  };
-
   useEffect(() => {
     const el = deck.current, w = step();
     if (!el || !w || at < 0 || Math.abs(el.scrollLeft - at * w) <= w / 2) return;
-    clearTimeout(steering.current);
-    steering.current = setTimeout(() => { steering.current = null; }, 600);
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     el.scrollTo({ left: at * w, behavior: reduce ? 'auto' : 'smooth' });
   }, [at, selectedRow]);
-
-  useEffect(() => () => clearTimeout(steering.current), []);
 
   if (selectedRow) {
     const continent = continents.find((item) => item.key === active);
@@ -65,14 +49,19 @@ const ContinentDeck = ({
   }
 
   return (
-    <ul className="cdeck" ref={deck} onScroll={onScroll} aria-label="Tus orígenes por continente">
+    <ul className={`cdeck${at < 0 ? ' cdeck--world' : ''}`} ref={deck} aria-label="Tus orígenes por continente" data-tour="deck">
       {continents.map((continent, i) => {
         const shape = shapes[continent.key];
         return (
           <li key={continent.key} className="cdeck__card" aria-current={i === at ? 'true' : undefined}>
+            <button type="button" className="cdeck__pick" aria-label={`Ver ${continent.label} en el mapa`}
+              onClick={() => onPick(continent.key)}>
             <div className="cdeck__head">
               <h2 className="cdeck__name">{continent.label}</h2>
-              <span className="cdeck__count">{countries(continent.countries)}</span>
+              <span className="cdeck__count">
+                {countries(continent.countries)}
+                {i !== at && <span className="cdeck__go"> · Ver en el mapa</span>}
+              </span>
               {shape && (
                 <svg className="cdeck__shape" viewBox={shape.viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
                   <path className="cdeck__shape-land" d={shape.land} />
@@ -84,6 +73,7 @@ const ContinentDeck = ({
               {percent(continent.proportion)}
               <span>de tu genoma</span>
             </p>
+            </button>
             <ul className="cdeck__rows">
               {continent.rows.map((row) => (
                 <li key={row.population} className="cdeck__unit">

@@ -20,7 +20,7 @@
 .cdeck__card {
   flex: none;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   width: var(--card);
   padding: 1.1rem 1.15rem 0.5rem;
   border-radius: 1.25rem;
@@ -32,9 +32,34 @@
   transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.cdeck__card[aria-current='true'] {
+.cdeck__card[aria-current='true'],
+.cdeck--world .cdeck__card {
   opacity: 1;
   transform: none;
+}
+
+/* the card's top (name, count, share) is the button that turns the globe to the continent */
+.cdeck__pick {
+  display: block;
+  margin: -0.35rem -0.4rem 0;
+  padding: 0.35rem 0.4rem 0;
+  border: 0;
+  border-radius: 0.875rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.cdeck__pick:focus-visible {
+  outline: 2px solid #4a1c5f;
+  outline-offset: 2px;
+}
+
+.cdeck__go {
+  font-weight: 600;
+  color: #4a1c5f;
 }
 
 .cdeck__head {

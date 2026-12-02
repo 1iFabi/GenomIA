@@ -777,6 +777,9 @@ describe('Ancestria insight rail', () => {
     window.innerWidth = 390;
     await renderPage();
     expect(container.querySelector('#ancestria-insight-panel')).toBeNull();
+    // opens on the whole world: a continent is picked by tapping its card, not by swiping past it
+    expect(container.querySelector('.cdeck__card[aria-current]')).toBeNull();
+    await act(async () => container.querySelector('.cdeck__pick').click());
     expect(container.querySelector('.cdeck__card[aria-current="true"] .cdeck__name').textContent).toBe('Europa');
     const clickChile = () => act(async () => container.querySelector('[data-geography-id="152"]')
       .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })));

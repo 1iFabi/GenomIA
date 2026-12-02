@@ -551,14 +551,6 @@ const Ancestria = () => {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // The phone opens on its first card, so the globe starts turned to the strongest continent.
-  const phoneStarted = useRef(false);
-  useEffect(() => {
-    if (!isPhone || phoneStarted.current || resultStatus !== 'ready' || !continents.length) return;
-    phoneStarted.current = true;
-    if (!activeContinent) pickContinent(continents[0].key);
-  }, [isPhone, resultStatus, continents, activeContinent, pickContinent]);
-
   const handleLogout = async () => {
     try {
       await clearToken();
