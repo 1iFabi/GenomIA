@@ -57,7 +57,8 @@ const Dashboard = ({ user, onLogout }) => {
   const tourLine = useRef(null); // while touring: hears when Genomin starts and ends a line
   const onLine = useCallback((phase) => tourLine.current?.(phase), []);
   useEffect(() => {
-    if (reducedMotion()) return undefined;
+    // the phone holds still: a thumb resting on the list is reading, not idle
+    if (reducedMotion() || isPhone()) return undefined;
     let idle = 0, step = 0, since = 0;
     const wait = (ms) => { clearTimeout(step); step = setTimeout(next, ms); };
     function next() {
@@ -216,6 +217,12 @@ const Dashboard = ({ user, onLogout }) => {
                 ))}
               </ul>
             </nav>
+            {/* the phone's list shows two or three of the five: the dots say where it stands */}
+            <ol className="hx__dots" aria-hidden="true">
+              {MODULES.map((m, i) => (
+                <li key={m.key} style={{ '--dot': m.rung }} data-on={i === active ? '' : undefined} />
+              ))}
+            </ol>
 
             <div className="hx__notice"><Buttondownload /></div>
           </div>

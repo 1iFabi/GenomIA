@@ -19,8 +19,8 @@ export const MODULE_TOURS = {
     { target: 'module-go', title: 'Tus módulos', text: 'Desliza la lista para cambiar de módulo. Toca el del centro para entrar a sus resultados.' },
     { target: 'enter', title: 'Entra al módulo', text: 'Entra para ver los resultados completos. Dentro de cada módulo, la barra de arriba te deja saltar a otro sin volver aquí.' },
     { target: 'genomin-zone', side: 'left', align: 'center', title: 'Genomin te comenta', text: 'De vez en cuando Genomin aparece sobre la hélice y te comenta un dato de tus resultados. Es informativo: no es un diagnóstico.' },
-    // the phone has no half of the screen to point at: a centred card says it
-    { target: null, unless: 'genomin-zone', title: 'Genomin te comenta', text: 'De vez en cuando Genomin aparece sobre la hélice y te comenta un dato de tus resultados. Es informativo: no es un diagnóstico.' },
+    // the phone: Genomin's lines come out of the Genomin at the foot of the screen, so the step points at him
+    { target: 'genomin', unless: 'genomin-zone', title: 'Genomin te comenta', text: 'De vez en cuando Genomin te comenta un dato de tus resultados en un globo sobre él. Es informativo: no es un diagnóstico.' },
     { target: 'genomin', title: 'Pregúntale a Genomin', text: '¿Una duda más compleja? Escríbele a Genomin y te ayuda a entender tus resultados.' },
     { target: 'account', title: 'Tu cuenta', text: 'En Mi cuenta están tus datos y el informe PDF con tus cinco módulos. La descarga se habilita cuando tus resultados estén publicados.' },
     HELP,

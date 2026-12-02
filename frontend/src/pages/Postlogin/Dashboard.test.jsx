@@ -310,3 +310,27 @@ describe('Dashboard tour', () => {
     expect(helix.props.slot).not.toBe(third);
   });
 });
+
+describe('Dashboard on the phone', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('never turns the list on its own: a thumb resting on it is reading', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', (q) => ({ matches: q === '(max-width: 860px)' }));
+    results.value = { status: 'ready', data: { modules: {} }, retry: vi.fn() };
+    await renderDashboard(390);
+    const start = helix.props.slot;
+    await act(async () => vi.advanceTimersByTimeAsync(60000));
+    expect(helix.props.slot).toBe(start);
+  });
+
+  it('five dots say which module of the five is on show', async () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: q === '(max-width: 860px)' }));
+    const view = await renderDashboard(390);
+    const on = () => [...view.querySelectorAll('.hx__dots li')].map((d) => d.hasAttribute('data-on'));
+    await act(async () => helix.props.onPick(0));
+    expect(on()).toEqual([true, false, false, false, false]);
+    await act(async () => helix.props.onPick(2));
+    expect(on()).toEqual([false, false, true, false, false]);
+  });
+});

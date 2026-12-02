@@ -16,7 +16,6 @@ const ENTER = 450; // ms the slip takes to arrive (ease-out)
 const EXIT = 320; // ms it takes to go, ~70% of the arrival: it simply fades
 const GAP = 1500; // ms before trying again when a row finds no glass
 const ROWS = [0.42, 0.58, 0.34, 0.66]; // heights of the stretch on show (share of the stage) a message leaves from, in turn
-const PHONE_ROWS = [0.3, 0.38];
 const TRAVEL = 20; // px: a short drift off the glass, not a flight
 // Genomin's pose once the line is out: every clean pose but the two that belong elsewhere (laptop is the typing
 // one, durmiendo the widget's idle sleep); presentando, bailando, mostrando_adn and sorprendido still carry their
@@ -97,16 +96,21 @@ export default function HelixMessages({ root, moduleKey, readings, rung, onLine 
       }
       const phone = isPhone(), calm = reduced();
       const b = box.getBoundingClientRect();
-      const rows = phone ? PHONE_ROWS : ROWS;
-      const y = b.top + b.height * rows[row++ % rows.length];
-      const strand = strandAt(img, y);
-      if (!strand) { timer = setTimeout(say, GAP); return; }
-
-      const copy = phone ? null : box.querySelector('.hx__copy')?.getBoundingClientRect();
-      const floor = copy ? copy.right + 24 - b.left : 16; // never over the words
-      let room = phone ? Math.min(b.width * 0.62, 272) : Math.min(304, strand.left - b.left - 26 - TRAVEL - floor);
-      const over = !phone && room < 220; // a close-up framing: the glass reaches the words, so the slip rests on the glass
-      if (over) room = 280;
+      // On the phone the Genomin at the foot of the screen says the line, from a slip over him: one Genomin,
+      // and no thread to the glass. On the desktop the slip leaves the stretch of glass on show.
+      let room = Math.min(b.width - 32, 240), floor = 16, over = false, ax = 0, ay = 0;
+      if (!phone) {
+        const y = b.top + b.height * ROWS[row++ % ROWS.length];
+        const strand = strandAt(img, y);
+        if (!strand) { timer = setTimeout(say, GAP); return; }
+        const copy = box.querySelector('.hx__copy')?.getBoundingClientRect();
+        floor = copy ? copy.right + 24 - b.left : 16; // never over the words
+        room = Math.min(304, strand.left - b.left - 26 - TRAVEL - floor);
+        over = room < 220; // a close-up framing: the glass reaches the words, so the slip rests on the glass
+        if (over) room = 280;
+        ax = (over ? strand.mid : strand.left) - b.left;
+        ay = y - b.top;
+      }
 
       const k = turn.current[moduleKey] || 0;
       if (k >= readings.length) return; // all of this module's lines said: quiet until another module
@@ -117,8 +121,10 @@ export default function HelixMessages({ root, moduleKey, readings, rung, onLine 
       el.style.maxWidth = `${room}px`;
       const w = el.offsetWidth, h = el.offsetHeight;
       el.style.width = `${w}px`; // the letters change while it lives; the box must not
-      const ax = (phone || over ? strand.mid : strand.left) - b.left, ay = y - b.top;
-      const typing = calm ? 0 : TYPE;
+      el.toggleAttribute('data-phone', phone);
+      const foot = phone && document.querySelector('.genomin-launcher')?.getBoundingClientRect();
+      const base = (foot ? foot.top - b.top : b.height - 108) - h - 14; // the slip's resting top, over Genomin
+      const typing = calm || phone ? 0 : TYPE; // the phone's Genomin has no laptop to type on: the line comes at once
       const life = typing + DECODE * 0.3 + readMs(text);
       // Genomin types first (three dots), then the line decodes out of the bases
       const d = deck.current;
@@ -128,7 +134,7 @@ export default function HelixMessages({ root, moduleKey, readings, rung, onLine 
         if (d.order[0] === last) d.order.push(d.order.shift()); // no pose twice in a row across decks
         d.at = 0;
       }
-      setMsg({ id: `${moduleKey}-${k}`, text, typing: typing > 0, pose: d.order[d.at++] });
+      setMsg({ id: `${moduleKey}-${k}`, text, typing: typing > 0, pose: d.order[d.at++], phone });
       onLine?.('start');
       typed = setTimeout(() => setMsg((m) => (m && { ...m, typing: false })), typing);
       const t0 = performance.now();
@@ -138,17 +144,13 @@ export default function HelixMessages({ root, moduleKey, readings, rung, onLine 
         if (t >= life) { hide(); onLine?.('end'); return; } // one line per arrival: the next waits for the next module
         const alpha = Math.min(easeOut(t / (ENTER * 0.7)), (life - t) / EXIT);
         const go = still || calm ? 0 : TRAVEL * easeOut(t / ENTER);
-        let left, top, ex, ey;
-        if (phone) {
-          left = b.width - w - 16; top = Math.max(8, ay - h - 22 - go * 0.4);
-          ex = left + w / 2; ey = top + h;
-        } else {
-          left = over ? floor + TRAVEL - go : ax - 26 - go - w;
-          top = Math.min(Math.max(8, ay - h / 2), b.height - h - 8);
-          ex = left + w; ey = top + h / 2;
-        }
+        // the phone's slip rises out of Genomin; the desktop's drifts off the glass, its thread behind it
+        const left = phone ? b.width - w - 16 : over ? floor + TRAVEL - go : ax - 26 - go - w;
+        const top = phone ? base + TRAVEL - go : Math.min(Math.max(8, ay - h / 2), b.height - h - 8);
         el.style.opacity = alpha;
         el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+        if (phone) { raf = requestAnimationFrame(frame); return; }
+        const ex = left + w, ey = top + h / 2;
         line.setAttribute('x1', ax); line.setAttribute('y1', ay);
         line.setAttribute('x2', ex); line.setAttribute('y2', ey);
         line.style.opacity = alpha * 0.75 * easeOut((t - ENTER * 0.6) / ENTER); // the thread follows once the slip lands
@@ -165,7 +167,7 @@ export default function HelixMessages({ root, moduleKey, readings, rung, onLine 
     <div className="hxm" aria-hidden="true" style={{ '--hxm-rung': rung }}>
       <svg className="hxm__wire"><line ref={wire} /></svg>
       <p className="hxm__cap" ref={cap}>
-        {msg && <GenominMascot pose={msg.typing ? 'laptop' : msg.pose} size={92} />}
+        {msg && !msg.phone && <GenominMascot pose={msg.typing ? 'laptop' : msg.pose} size={92} />}
         <span className="hxm__text">
           <span className="hxm__sizer" ref={sizer} />
           {msg?.typing && <span className="hxm__typing"><i /><i /><i /></span>}

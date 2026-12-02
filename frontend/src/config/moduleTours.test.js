@@ -28,11 +28,14 @@ describe('module tours', () => {
     }
   });
 
-  it('the dashboard on the phone: the centred module way in, and Genomin comments as a centred card', () => {
+  it('the dashboard on the phone: the centred module way in, and Genomin comments from his own corner', () => {
     const steps = MODULE_TOURS.dashboard;
     expect(steps.find((s) => s.target === 'modules')).toMatchObject({ unless: 'module-go' });
     expect(steps.find((s) => s.target === 'module-go').text).toMatch(/Desliza/);
     const zone = steps.findIndex((s) => s.target === 'genomin-zone');
-    expect(steps[zone + 1]).toMatchObject({ target: null, unless: 'genomin-zone', title: steps[zone].title });
+    // the phone's lines come out of the Genomin at the foot of the screen: the step points at him, as the next one does
+    expect(steps[zone + 1]).toMatchObject({ target: 'genomin', unless: 'genomin-zone', title: steps[zone].title });
+    expect(steps[zone + 1].text).toMatch(/globo/);
+    expect(steps[zone + 2].target).toBe('genomin');
   });
 });

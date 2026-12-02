@@ -359,6 +359,10 @@
 /* ---- Phone: the helix always behind, turning, and the modules as a list on the left that fades
    at both ends, in a shade of the module's own colour. Scrolling the list turns the helix to each
    stretch; the centred module enters with the dive. ---- */
+.hx__dots {
+  display: none;
+}
+
 @media (max-width: 860px) {
   .dashboard__main {
     width: 100%;
@@ -424,7 +428,7 @@
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
     padding-block: calc((100dvh - 4.5rem - var(--row)) / 2); /* the first and last rows can reach the middle */
-    mask-image: linear-gradient(transparent, #000 34%, #000 66%, transparent); /* taste-skill-ignore: the list fades at both ends */
+    mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); /* taste-skill-ignore: the list fades at both ends */
   }
 
   .hx__mods::-webkit-scrollbar {
@@ -451,7 +455,7 @@
     color: var(--ink);
     white-space: normal;
     text-align: left;
-    opacity: 0.32;
+    opacity: 0.7; /* the faded names still read at 3:1 on every module's tint */
     transform: translateX(-0.5rem) scale(0.9);
     transform-origin: left center;
     transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), color 0.6s ease;
@@ -499,6 +503,42 @@
 
   .hx__mods button[aria-current='true'] .hx__mod-go {
     opacity: 1;
+  }
+
+  /* only the centred module carries its subtitle: the others are its neighbours, named */
+  .hx__mods button:not([aria-current='true']) .hx__mod-title {
+    opacity: 0;
+  }
+
+  .hx__mod-title {
+    transition: opacity 0.25s ease;
+  }
+
+  .hx__dots {
+    position: absolute;
+    top: 50%;
+    left: 0.5rem;
+    z-index: 2;
+    display: grid;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .hx__dots li {
+    width: 0.3125rem;
+    height: 0.3125rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 35%, transparent);
+    transition: height 0.4s cubic-bezier(0.16, 1, 0.3, 1), background 0.3s ease;
+  }
+
+  .hx__dots li[data-on] {
+    height: 1.25rem;
+    background: var(--dot);
   }
 }
 
