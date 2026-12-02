@@ -210,7 +210,7 @@ const Dashboard = ({ user, onLogout }) => {
                       <span className="hx__mod-full">{m.name}</span>
                       {m.short && <span className="hx__mod-short" aria-hidden="true">{m.short}</span>}
                       <span className="hx__mod-title" aria-hidden="true">{m.title}</span>
-                      <span className="hx__mod-go" aria-hidden="true">{m.cta}</span>
+                      <span className="hx__mod-go" aria-hidden="true" data-tour={i === active ? 'module-go' : undefined}>{m.cta}</span>
                     </button>
                   </li>
                 ))}

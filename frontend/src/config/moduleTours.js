@@ -3,6 +3,10 @@
 // about health (no clinical instructions).
 // on every module page: the bar on top jumps between modules
 const BAR = { target: 'modules', title: 'Tus módulos', text: 'Cambia de módulo desde aquí sin volver al inicio.' };
+// on every module page: Genomin, on screen on every page and size
+const GENOMIN = [
+  { target: 'genomin', title: '¿Te queda alguna duda?', text: 'Pregúntale a Genomin: te ayuda a entender lo que ves en esta página.' },
+];
 const HELP = { target: 'help', title: '¿Lo olvidaste?', text: 'Vuelve a ver este recorrido cuando quieras desde aquí.' };
 
 export const MODULE_TOURS = {
@@ -10,20 +14,25 @@ export const MODULE_TOURS = {
   dashboard: [
     // the helix fills the screen: a centred card first; Genomin's lines float over its right half
     { target: null, title: 'Tu ADN', text: 'La hélice del fondo es tu ADN en 5 tramos: cada color es un módulo de tus resultados. Toca un tramo para elegirlo.' },
-    { target: 'modules', title: 'Tus módulos', text: 'Los mismos módulos en lista. Selecciona uno para ver su resumen.' },
+    { target: 'modules', unless: 'module-go', title: 'Tus módulos', text: 'Los mismos módulos en lista. Selecciona uno para ver su resumen.' },
+    // the phone: the list fills the screen, so only the centred module's way in is marked
+    { target: 'module-go', title: 'Tus módulos', text: 'Desliza la lista para cambiar de módulo. Toca el del centro para entrar a sus resultados.' },
     { target: 'enter', title: 'Entra al módulo', text: 'Entra para ver los resultados completos. Dentro de cada módulo, la barra de arriba te deja saltar a otro sin volver aquí.' },
     { target: 'genomin-zone', side: 'left', align: 'center', title: 'Genomin te comenta', text: 'De vez en cuando Genomin aparece sobre la hélice y te comenta un dato de tus resultados. Es informativo: no es un diagnóstico.' },
+    // the phone has no half of the screen to point at: a centred card says it
+    { target: null, unless: 'genomin-zone', title: 'Genomin te comenta', text: 'De vez en cuando Genomin aparece sobre la hélice y te comenta un dato de tus resultados. Es informativo: no es un diagnóstico.' },
     { target: 'genomin', title: 'Pregúntale a Genomin', text: '¿Una duda más compleja? Escríbele a Genomin y te ayuda a entender tus resultados.' },
-    // the phone hides that button: Genomin opens from the account menu there
-    { target: 'account', unless: 'genomin', title: 'Pregúntale a Genomin', text: '¿Una duda más compleja? Abre este menú y elige «Pregúntale a Genomin»: te ayuda a entender tus resultados.' },
     { target: 'account', title: 'Tu cuenta', text: 'En Mi cuenta están tus datos y el informe PDF con tus cinco módulos. La descarga se habilita cuando tus resultados estén publicados.' },
     HELP,
   ],
   global_ancestry: [
     { target: 'map', title: 'Tu mapa', text: 'Los continentes en color son de donde viene parte de tu ADN; los claros, donde no registramos ancestría.' },
     { target: 'panel', title: 'Tus poblaciones', text: 'Toca un continente para ver sus poblaciones y cuánto aporta cada una.' },
-    { target: 'legend', title: 'Los colores', text: 'Qué significa cada color del mapa. Cambia cuando abres un continente.' },
+    // the phone: the continent deck under the globe; its legend sits inside the globe the map step shows
+    { target: 'deck', title: 'Tus continentes', text: 'Desliza para ver cada continente y toca su tarjeta para verlo en el mapa. Toca un país para abrir su detalle, con las pestañas «Resumen», «Comparación» y «Curiosidad».' },
+    { target: 'legend', unless: 'deck', title: 'Los colores', text: 'Qué significa cada color del mapa. Cambia cuando abres un continente.' },
     BAR,
+    ...GENOMIN,
     HELP,
   ],
   pharmacogenetics: [
@@ -31,6 +40,7 @@ export const MODULE_TOURS = {
     { target: 'search', title: 'Buscar', text: 'Busca un medicamento por su nombre.' },
     { target: 'table', title: 'Tus medicamentos', text: 'Abre un medicamento para ver qué genes explican el resultado.' },
     BAR,
+    ...GENOMIN,
     HELP,
   ],
   traits: [
@@ -39,12 +49,14 @@ export const MODULE_TOURS = {
     // inside an open category
     { target: 'trait', title: 'Un rasgo', text: 'Tu resultado y cómo se reparte entre las personas: tu barra va en color, marcada con «Tú».' },
     BAR,
+    ...GENOMIN,
     HELP,
   ],
   polygenic_risk: [
     { target: 'intro', title: 'Cómo se calcula', text: 'Para cada condición sumamos muchas variantes pequeñas y vemos dónde quedas frente al promedio.' },
     { target: 'condition', title: 'Una condición', text: 'Cada condición muestra cuántas de cada 100 personas quedan por debajo de ti y lo que este número no mide. Toca otra para abrirla.' },
     BAR,
+    ...GENOMIN,
     HELP,
   ],
   monogenic_risk: [
@@ -52,6 +64,7 @@ export const MODULE_TOURS = {
     { target: 'genes', title: 'Tus genes', text: 'Los genes de esa pregunta. Abre uno para ver lo que encontramos.' },
     { target: 'empty', title: 'Sin variantes', text: 'No encontramos variantes patogénicas en los genes que revisamos.' },
     BAR,
+    ...GENOMIN,
     HELP,
   ],
 };

@@ -251,6 +251,10 @@ describe('Dashboard guided tour', () => {
     for (const target of ['modules', 'enter', 'account', 'help', 'genomin-zone']) {
       expect(view.querySelector(`[data-tour="${target}"]`), target).not.toBeNull();
     }
+    // the phone's way in: only the centred module's "Explora…" (hidden on the desktop) is marked
+    const go = view.querySelectorAll('[data-tour="module-go"]');
+    expect(go).toHaveLength(1);
+    expect(go[0].closest('button').getAttribute('aria-current')).toBe('true');
     const help = view.querySelector('button[aria-label="Cómo leer esta página"]');
     await act(async () => help.click());
     expect(tourStart).toHaveBeenCalled();
