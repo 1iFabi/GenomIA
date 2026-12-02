@@ -4,6 +4,10 @@ from django.utils import timezone
 import uuid
 
 
+# Username of an account deleted but kept for its genomic data (accounts.views._anonymize_user).
+ANONYMIZED_USERNAME_PREFIX = 'eliminado-'
+
+
 class WelcomeStatus(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='welcome_status')
     welcome_sent = models.BooleanField(default=False)

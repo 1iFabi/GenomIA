@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User, update_last_login
 from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from django.contrib.auth.tokens import default_token_generator
@@ -25,14 +26,18 @@ from .email_utils import (
 )
 from .jwt_utils import encode_jwt, decode_jwt
 from .authentication import JWTAuthentication
-from participants.codes import ensure_client_code
+from participants.codes import ensure_client_code, new_client_code
 from participants.models import Participant
 from profiles.models import Profile, normalize_rut
 from services.status import ClientStatus, get_service_projection, get_service_projections
 from services.models import Sample, ServiceRequest, ServiceStatusLog
+from reception.models import ReceptionAccessLog
 from services.views import is_step_back
 from django.db.models import OuterRef, Subquery
-from .models import AVATAR_COLORS, AVATAR_FIGURES, AppUser, RevokedToken, Role, WelcomeStatus
+from .models import (
+    ANONYMIZED_USERNAME_PREFIX, AVATAR_COLORS, AVATAR_FIGURES, AppUser, PasswordResetToken, RevokedToken, Role,
+    WelcomeStatus,
+)
 from .email_validation import is_valid_registration_name, validate_registration_email
 from .username_validation import normalize_registration_username
 from .audit import audit
@@ -410,6 +415,31 @@ class ChangePasswordAPIView(CSRFDoubleSubmitMixin, APIView):
             )
 
 
+def _anonymize_user(user):
+    """Account deletion for someone whose records must stay (genomic data, purchases, lab trail).
+
+    Everything that says who the person is goes: name, email, username, password, RUT, phone and the
+    Google identity. The Sample ID and sample codes they were sent are replaced, so their genomic data
+    stays for research but can no longer be traced back to them.
+    """
+    participant = Participant.objects.filter(user=user).first()
+    if participant:
+        participant.participant_code = new_client_code()
+        participant.save(update_fields=['participant_code'])
+        for n, sample in enumerate(Sample.objects.filter(participant=participant).order_by('created_at', 'pk'), 1):
+            sample.sample_code = participant.participant_code if n == 1 else f'{participant.participant_code}-{n}'
+            sample.save(update_fields=['sample_code'])
+    Profile.objects.filter(user=user).delete()
+    EmailAddress.objects.filter(user=user).delete()
+    PasswordResetToken.objects.filter(user=user).delete()
+    AppUser.objects.filter(django_user=user).update(oidc_issuer=None, oidc_subject=None)
+    user.username = f'{ANONYMIZED_USERNAME_PREFIX}{uuid.uuid4().hex[:12]}'
+    user.email = user.first_name = user.last_name = ''
+    user.set_unusable_password()
+    user.is_active = False
+    user.save()
+
+
 class DeleteAccountAPIView(CSRFDoubleSubmitMixin, APIView):
     """Permite a un usuario eliminar su cuenta tras confirmarlo."""
     authentication_classes = [JWTAuthentication]
@@ -454,9 +484,19 @@ class DeleteAccountAPIView(CSRFDoubleSubmitMixin, APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+        user_id = user.pk  # delete() clears it
         try:
-            user.delete()
+            try:
+                with transaction.atomic():
+                    user.delete()
+                audit('account_deleted', request, user=user_id)
+            except ProtectedError:
+                # Records that must be kept point at this user: de-identify instead of deleting.
+                with transaction.atomic():
+                    _anonymize_user(user)
+                audit('account_anonymized', request, user=user_id)
         except Exception:
+            logger.exception("DeleteAccountAPIView failed")
             return Response(
                 {"error": "No se pudo eliminar la cuenta"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
