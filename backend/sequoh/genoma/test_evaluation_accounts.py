@@ -1,5 +1,8 @@
+from io import StringIO
+
 from allauth.account.models import EmailAddress
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model
+from django.core.management import CommandError, call_command
 from rest_framework.test import APITestCase
 
 from genoma.client_results import PATHOGENIC, read_client_results
@@ -47,3 +50,13 @@ class EvaluationAccountsTests(APITestCase):
         self.assertEqual([a['username'] for a in first], [a['username'] for a in second])
         self.assertIsNone(authenticate(username=first[0]['username'], password=first[0]['password']))
         self.assertIsNotNone(authenticate(username=second[0]['username'], password=second[0]['password']))
+
+    def test_command_refuses_a_server_database_unless_told_so(self):
+        # The test database is not a verified local development one, like the cluster's.
+        with self.assertRaises(CommandError):
+            call_command('crear_cuentas_evaluacion', variantes=40, stdout=StringIO())
+        self.assertFalse(get_user_model().objects.filter(email__endswith='@prueba.genomia.cl').exists())
+        out = StringIO()
+        call_command('crear_cuentas_evaluacion', variantes=40, servidor=True, stdout=out)
+        self.assertEqual(get_user_model().objects.filter(email__endswith='@prueba.genomia.cl').count(), 3)
+        self.assertIn('cuenta3@prueba.genomia.cl', out.getvalue())
