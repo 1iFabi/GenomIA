@@ -20,8 +20,10 @@ import { API_ENDPOINTS, apiRequest, clearToken } from '../../config/api';
 import { AuthProvider } from '../../contexts/AuthContext';
 import ProtectedRoute from '../../components/ProtectedRoute';
 import Ancestria from './Ancestria';
+import { useModuleTour } from '../../hooks/useModuleTour';
 
 const apiImplementation = vi.hoisted(() => ({ request: null }));
+vi.mock('../../hooks/useModuleTour', () => ({ useModuleTour: vi.fn(() => ({ start: vi.fn() })) }));
 vi.mock('../../config/api', async (importOriginal) => {
   const actual = await importOriginal();
   apiImplementation.request = actual.apiRequest;
@@ -431,6 +433,13 @@ afterEach(async () => {
 });
 
 describe('Ancestria insight rail', () => {
+  it('marks the tour steps and starts its tour once the results are ready', async () => {
+    await renderPage();
+    expect(vi.mocked(useModuleTour).mock.calls.at(-1).slice(0, 2)).toEqual(['global_ancestry', true]);
+    // the panel only shows on wide screens; at this width the tour skips it
+    for (const target of ['map', 'legend']) expect(container.querySelector(`[data-tour="${target}"]`), target).not.toBeNull();
+  });
+
   it('clears the shared session once and navigates home without a direct logout POST', async () => {
     await renderPage();
     await act(async () => [...container.querySelectorAll('nav button')]

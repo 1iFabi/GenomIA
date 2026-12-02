@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuthSession } from '../contexts/AuthContext';
+import { useAuthSession } from '../contexts/auth-session';
 
 /**
  * La cookie HttpOnly se verifica con /me una vez por sesión compartida.

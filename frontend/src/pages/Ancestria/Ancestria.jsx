@@ -9,6 +9,7 @@ import { API_ENDPOINTS, apiRequest, clearToken } from '../../config/api';
 import ResultsBar from '../../components/ResultsBar/ResultsBar';
 import { moduleRows, useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
 import { useSession } from '../../hooks/useSession';
+import { useModuleTour } from '../../hooks/useModuleTour';
 import SpinningCoin from '../../components/SpinningCoin/SpinningCoin';
 import TacticalGlobe3D from '../../components/TacticalGlobe3D/TacticalGlobe3D';
 import ContinentExplorer from '../../components/ContinentExplorer/ContinentExplorer';
@@ -382,6 +383,7 @@ const Ancestria = () => {
   const localAncestry = moduleRows(results, 'local_ancestry');
   const resultStatus = results.status === 'ready' && !globalAncestry.length && !localAncestry.length
     ? 'empty' : results.status;
+  const tour = useModuleTour('global_ancestry', resultStatus === 'ready', user?.id);
   const [isInsightPanelOpen, setIsInsightPanelOpen] = useState(false);
   const [fullscreenMode, setFullscreenMode] = useState(null);
   const [isFullscreenMotionReady, setIsFullscreenMotionReady] = useState(false);
@@ -680,7 +682,7 @@ const Ancestria = () => {
     />
   );
   const legend = resultStatus === 'ready' && continents.length > 0 && (
-    <ul className="ancestria-map-legend" aria-label="Leyenda del mapa">
+    <ul className="ancestria-map-legend" aria-label="Leyenda del mapa" data-tour="legend">
       {(activeContinent
         ? [
           [MAP_COLORS.ancestry, 'Región donde se encuentra tu ancestría'],
@@ -735,9 +737,9 @@ const Ancestria = () => {
   if (isPhone) {
     return (
       <main className="anc-phone">
-        <ResultsBar user={user} onLogout={handleLogout} />
+        <ResultsBar user={user} onLogout={handleLogout} onHelp={tour.start} />
         <h1 className="anc-phone__title">Ancestría</h1>
-        <div className="anc-phone__globe">
+        <div className="anc-phone__globe" data-tour="map">
           {globe}
           {!selectedRow && legend}
           {statusBlock}
@@ -767,7 +769,7 @@ const Ancestria = () => {
 
 
       <main className="ancestria-dashboard__main">
-        <ResultsBar user={user} onLogout={handleLogout} />
+        <ResultsBar user={user} onLogout={handleLogout} onHelp={tour.start} />
         <div className="ancestria-page">
           <header className="anc-hero">
             <ModuleTitle className="anc-hero__title" moduleKey="global_ancestry" title="Tus raíces"
@@ -788,7 +790,7 @@ const Ancestria = () => {
               ref={mapContainerRef}
               className={`ancestria-page__chart-card${isInsightPanelOpen ? ' ancestria-page__chart-card--drawer-open' : ''}${fullscreenMode ? ` ancestria-page__chart-card--fullscreen-${fullscreenMode} ancestria-page__chart-card--fullscreen-motion-${isFullscreenMotionReady ? 'settled' : 'entering'}` : ''}`}
             >
-              <div className="ancestria-map-stage">
+              <div className="ancestria-map-stage" data-tour="map">
               <div className="ancestria-map-mark" aria-hidden="true">
                 <SpinningCoin src="/cNormal.png" alt="" size="100%" speed="12s" />
               </div>
@@ -837,6 +839,7 @@ const Ancestria = () => {
 
               <aside
                 id="ancestria-insight-panel"
+                data-tour={isPanelShown ? 'panel' : undefined}
                 className={`ancestria-insight-rail${isPanelShown ? ' ancestria-insight-rail--open' : ''}${isFullscreenRail ? ' ancestria-insight-rail--fullscreen' : ''}`}
                 aria-label="Panel de ancestría"
                 aria-hidden={!isPanelShown}

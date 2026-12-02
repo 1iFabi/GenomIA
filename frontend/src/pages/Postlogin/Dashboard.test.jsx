@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Dashboard from './Dashboard';
+import { useModuleTour } from '../../hooks/useModuleTour';
 
 const helix = vi.hoisted(() => ({ props: null, dive: null }));
 const results = vi.hoisted(() => ({ value: null }));
 
+vi.mock('../../hooks/useModuleTour', () => ({ useModuleTour: vi.fn(() => ({ start: tourStart })) }));
+const tourStart = vi.fn();
 vi.mock('../../components/DnaHelix/DnaHelix', async () => {
   const { forwardRef, useImperativeHandle } = await import('react');
   return {
@@ -237,6 +240,33 @@ describe('Dashboard PDF availability', () => {
 
     expect(fetch).not.toHaveBeenCalled();
     expect(notice.textContent).toBe(unavailableMessage);
+  });
+});
+
+describe('Dashboard guided tour', () => {
+  it('marks the list, the way in and the account, and the "?" reopens it', async () => {
+    results.value = { status: 'ready', data: { modules: {} }, retry: vi.fn() };
+    const view = await renderDashboard();
+    expect(vi.mocked(useModuleTour).mock.calls.at(-1).slice(0, 2)).toEqual(['dashboard', true]);
+    for (const target of ['modules', 'enter', 'account', 'help', 'genomin-zone']) {
+      expect(view.querySelector(`[data-tour="${target}"]`), target).not.toBeNull();
+    }
+    const help = view.querySelector('button[aria-label="Cómo leer esta página"]');
+    await act(async () => help.click());
+    expect(tourStart).toHaveBeenCalled();
+  });
+
+  it('keeps the helix still while the guided tour is open', async () => {
+    vi.useFakeTimers();
+    results.value = { status: 'ready', data: { modules: {} }, retry: vi.fn() };
+    document.body.classList.add('driver-active');
+    await renderDashboard();
+    await act(async () => vi.advanceTimersByTimeAsync(40000));
+    expect(helix.props.slot).toBe(0);
+    document.body.classList.remove('driver-active');
+    await act(async () => vi.advanceTimersByTimeAsync(15000));
+    expect(helix.props.slot).not.toBe(0);
+    vi.useRealTimers();
   });
 });
 

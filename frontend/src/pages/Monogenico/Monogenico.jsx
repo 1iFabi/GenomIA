@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { clearToken } from '../../config/api';
 import { moduleRows, useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
 import { useSession } from '../../hooks/useSession';
+import { useModuleTour } from '../../hooks/useModuleTour';
 import ModuleTitle from '../../components/ModuleTitle/ModuleTitle';
 import ResultsBar from '../../components/ResultsBar/ResultsBar';
 import {
@@ -123,6 +124,7 @@ const Monogenico = () => {
   const [chosen, setChosen] = useState(null);
   const [open, setOpen] = useState(null);
   const uid = useId();
+  const tour = useModuleTour('monogenic_risk', status === 'ready', user?.id);
 
   const groups = useMemo(() => {
     const grouped = { salud: [], transmitir: [], conversar: [] };
@@ -163,7 +165,7 @@ const Monogenico = () => {
   return (
     <div className="mono">
       <main className="mono-main-content">
-        <ResultsBar user={user} onLogout={handleLogout} />
+        <ResultsBar user={user} onLogout={handleLogout} onHelp={tour.start} />
         <div className="pgx">
           <header className="mono-hero">
             <ModuleTitle className="mono-title" moduleKey="monogenic_risk" title="Gen por gen" />
@@ -178,7 +180,7 @@ const Monogenico = () => {
                 {resultMessages.ready}
               </p>
               {!variants.length ? (
-                <section className="empty">
+                <section className="empty" data-tour="empty">
                   <h2>Sin variantes patogénicas en tu muestra</h2>
                   <p>Revisamos las variantes clasificadas como patogénicas en ClinVar dentro de las regiones que cubre el análisis.</p>
                   <p>No cubre todo el genoma ni todas las condiciones hereditarias. Si tienes antecedentes familiares, vale la pena conversarlo con un especialista.</p>
@@ -188,7 +190,7 @@ const Monogenico = () => {
                   <section className="ask" aria-labelledby={`${uid}-ask`}>
                     <h2 id={`${uid}-ask`}>Cada gen responde una pregunta</h2>
                     <p className="ask__intro">Depende de cómo se hereda el gen y de cuántas copias tienes alteradas. Elige una para ver sus genes.</p>
-                    <div className="tabs" role="tablist" aria-label="Preguntas" onKeyDown={onTabKey}>
+                    <div className="tabs" role="tablist" aria-label="Preguntas" onKeyDown={onTabKey} data-tour="questions">
                       {Object.entries(QUESTIONS).map(([key, question]) => (
                         <button key={key} type="button" role="tab" id={`${uid}-tab-${key}`} data-q={key}
                           className="tab" aria-selected={active === key}
@@ -204,7 +206,8 @@ const Monogenico = () => {
                   </section>
                   {shown.map((key) => (
                     <section key={key} className="list" role="tabpanel" id={`${uid}-list-${key}`}
-                      aria-labelledby={`${uid}-tab-${key}`} data-q={key} hidden={active !== key}>
+                      aria-labelledby={`${uid}-tab-${key}`} data-q={key} hidden={active !== key}
+                      data-tour={active === key ? 'genes' : undefined}>
                       <div className="notmean">
                         <h3>Qué no significa</h3>
                         <p>{QUESTIONS[key].not}</p>

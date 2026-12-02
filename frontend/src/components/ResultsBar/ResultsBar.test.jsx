@@ -103,6 +103,20 @@ describe('ResultsBar', () => {
     expect(view.querySelector('.acct__who').textContent).toBe('AnaAdministrador GenomIA');
   });
 
+  it('offers the page tour from a "?" only when the page has one', async () => {
+    const onHelp = vi.fn();
+    const view = await render('/dashboard/rasgos', vi.fn(), { onHelp });
+    const help = view.querySelector('button[aria-label="Cómo leer esta página"]');
+    expect(help.dataset.tour).toBe('help');
+    expect(view.querySelector('.rbar__strand').dataset.tour).toBe('modules');
+    await act(async () => help.click());
+    expect(onHelp).toHaveBeenCalledOnce();
+    await act(async () => root.unmount());
+    container.remove();
+    const plain = await render('/dashboard/rasgos');
+    expect(plain.querySelector('button[aria-label="Cómo leer esta página"]')).toBeNull();
+  });
+
   it('does not overwrite the helix slot from admin pages', async () => {
     await render('/dashboard', vi.fn(), { modules: ADMIN_SECTIONS, back: false });
     expect(sessionStorage.getItem(SLOT_KEY)).toBeNull();

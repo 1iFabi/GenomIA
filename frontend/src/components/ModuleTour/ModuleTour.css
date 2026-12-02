@@ -1,0 +1,73 @@
+/* driver.js popover in the result pages' look: the module's colours (set per step), round card, bold title */
+.driver-popover.module-tour {
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 1.125rem 1.25rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--tour-ink) 14%, transparent);
+  border-radius: 1rem;
+  background: var(--tour-tint);
+  color: var(--tour-ink);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.35);
+  font-family: inherit;
+}
+
+.driver-popover.module-tour .driver-popover-arrow-side-top { border-top-color: var(--tour-tint); }
+.driver-popover.module-tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--tour-tint); }
+.driver-popover.module-tour .driver-popover-arrow-side-left { border-left-color: var(--tour-tint); }
+.driver-popover.module-tour .driver-popover-arrow-side-right { border-right-color: var(--tour-tint); }
+
+.driver-popover.module-tour .driver-popover-title {
+  margin: 0 1.75rem 0.375rem 0;
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.driver-popover.module-tour .driver-popover-description {
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--tour-ink) 82%, transparent);
+}
+
+.driver-popover.module-tour .driver-popover-close-btn {
+  color: var(--tour-ink);
+  opacity: 0.6;
+}
+
+.driver-popover.module-tour .driver-popover-close-btn:hover { opacity: 1; }
+
+.driver-popover.module-tour .driver-popover-footer {
+  margin-top: 1rem;
+  align-items: center;
+}
+
+.driver-popover.module-tour .driver-popover-progress-text {
+  color: color-mix(in srgb, var(--tour-ink) 65%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.driver-popover.module-tour .driver-popover-footer button {
+  padding: 0.5rem 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--tour-ink) 22%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tour-ink);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: none;
+}
+
+.driver-popover.module-tour .driver-popover-footer .driver-popover-next-btn {
+  border-color: var(--tour-ink);
+  background: var(--tour-ink);
+  color: var(--tour-tint);
+}
+
+.driver-popover.module-tour .driver-popover-footer button:focus-visible {
+  outline: 2px solid var(--tour-rung);
+  outline-offset: 2px;
+}

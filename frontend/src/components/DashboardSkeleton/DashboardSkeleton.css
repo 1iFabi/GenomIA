@@ -1,21 +1,5 @@
 
 
-.dashboard-skeleton {
-  --dashboard-skeleton-base: #dde3eb;
-  --dashboard-skeleton-surface: #ffffff;
-  --dashboard-skeleton-shadow: 0 16px 36px rgba(15, 35, 65, 0.08);
-  display: flex;
-  position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow: hidden;
-  background: #f3f5f7;
-  color: #0f2341;
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-
-.dashboard-skeleton,
-.dashboard-skeleton *,
 .dashboard-page-skeleton,
 .dashboard-page-skeleton * {
   box-sizing: border-box;
@@ -33,23 +17,6 @@
   border: 0;
 }
 
-.dashboard-skeleton__sidebar {
-  display: flex;
-  flex: 0 0 80px;
-  flex-direction: column;
-  width: 80px;
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: 1.2rem 0.5rem;
-  background: #0955a3;
-}
-
-.dashboard-skeleton__sidebar-brand,
-.dashboard-skeleton__sidebar-item,
-.dashboard-skeleton__menu {
-  background: rgba(255, 255, 255, 0.2);
-}
-
 /* Every skeleton in the app shares one light: a band about a third of the window wide, pinned to
    the window (background-attachment: fixed), so it crosses all the shapes of a page as one sweep
    instead of each block blinking on its own. It starts mid-screen, so even a short load sees it
@@ -62,7 +29,7 @@
   min-height: 0.7rem;
   overflow: hidden;
   border-radius: 0.35rem;
-  background-color: var(--dashboard-skeleton-base);
+  background-color: var(--dashboard-skeleton-base, #dde3eb);
   background-image: var(--skeleton-sweep);
   background-size: 250% 100%;
   background-repeat: no-repeat;
@@ -73,241 +40,6 @@
 @keyframes skeleton-sweep {
   0% { background-position: 100% 0; }
   80%, 100% { background-position: 0 0; }
-}
-
-.dashboard-skeleton__sidebar-brand {
-  display: block;
-  width: 40px;
-  height: 40px;
-  margin: 0 auto 2rem;
-  border-radius: 50%;
-}
-
-.dashboard-skeleton__sidebar-nav,
-.dashboard-skeleton__sidebar-footer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.dashboard-skeleton__sidebar-footer {
-  margin-top: auto;
-  padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.dashboard-skeleton__sidebar-item {
-  display: block;
-  width: 40px;
-  height: 38px;
-  border-radius: 12px;
-}
-
-.dashboard-skeleton__menu {
-  display: none;
-}
-
-.dashboard-skeleton__main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  height: 100vh;
-  height: 100dvh;
-  padding: 1.5rem 2.5rem;
-  overflow-x: hidden;
-  overflow-y: auto;
-  gap: 1rem;
-}
-
-.dashboard-skeleton__header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
-}
-
-.dashboard-skeleton__headline {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
-.dashboard-skeleton__welcome {
-  width: min(17rem, 55vw);
-  height: 2rem;
-  border-radius: 0.45rem;
-}
-
-.dashboard-skeleton__subtitle {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  width: min(42rem, 75%);
-}
-
-.dashboard-skeleton__subtitle .dashboard-skeleton__block {
-  width: 100%;
-}
-
-.dashboard-skeleton__subtitle .dashboard-skeleton__block:last-child {
-  width: 72%;
-}
-
-.dashboard-skeleton__content {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-  flex-direction: column;
-}
-
-.dashboard-skeleton__stat-card,
-.dashboard-skeleton__search-panel {
-  padding: clamp(1rem, 1.8vw, 1.75rem);
-  border-radius: 1.25rem;
-  background: var(--dashboard-skeleton-surface);
-  box-shadow: var(--dashboard-skeleton-shadow);
-}
-
-.dashboard-skeleton__panel-title {
-  width: min(15rem, 65%);
-  height: 1.35rem;
-  margin-bottom: 0.4rem;
-}
-
-.dashboard-skeleton__neutral-line {
-  width: min(42rem, 82%);
-}
-
-.dashboard-skeleton__neutral-line--short {
-  width: min(28rem, 55%);
-}
-
-.dashboard-skeleton__overview,
-.dashboard-skeleton__reception {
-  display: grid;
-  gap: 1rem;
-}
-
-.dashboard-skeleton__stat-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.dashboard-skeleton__stat-card {
-  display: flex;
-  min-height: 9rem;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.75rem;
-}
-
-.dashboard-skeleton__stat-label {
-  width: 56%;
-}
-
-.dashboard-skeleton__stat-value {
-  width: 42%;
-  height: 2rem;
-}
-
-.dashboard-skeleton__table-row {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr 0.7fr;
-  align-items: center;
-  min-height: 2.7rem;
-  border-bottom: 1px solid #edf0f4;
-  gap: 1rem;
-}
-
-.dashboard-skeleton__table-row .dashboard-skeleton__block:nth-child(2) {
-  width: 75%;
-}
-
-.dashboard-skeleton__table-row .dashboard-skeleton__block:last-child {
-  width: 60%;
-}
-
-.dashboard-skeleton__reception {
-  grid-template-columns: 1fr;
-}
-
-.dashboard-skeleton__search-panel {
-  min-height: 12rem;
-}
-
-.dashboard-skeleton__search-field {
-  width: 100%;
-  height: 3rem;
-  margin: 1rem 0;
-  border-radius: 0.65rem;
-}
-
-.dashboard-skeleton__search-action {
-  width: 7rem;
-  height: 2.5rem;
-  border-radius: 1.25rem;
-}
-
-.dashboard-skeleton__result-avatar {
-  flex: 0 0 2.5rem;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-}
-
-.dashboard-skeleton__result-action {
-  width: 4rem;
-  height: 1.8rem;
-  border-radius: 1rem;
-}
-
-.dashboard-skeleton__admin-card,
-.dashboard-skeleton__report-panel,
-.dashboard-skeleton__report-toolbar {
-  padding: clamp(1rem, 1.8vw, 1.75rem);
-  border-radius: 16px;
-  background: var(--dashboard-skeleton-surface);
-  box-shadow: var(--dashboard-skeleton-shadow);
-}
-
-.dashboard-skeleton__admin-card,
-.dashboard-skeleton__report,
-.dashboard-skeleton__report-panel {
-  display: grid;
-  gap: 1rem;
-}
-
-.dashboard-skeleton__admin-card {
-  min-height: 12rem;
-  align-content: center;
-}
-
-.dashboard-skeleton__report-panel {
-  min-width: 0;
-  align-content: start;
-}
-
-.dashboard-skeleton__report-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.dashboard-skeleton__report-toolbar .dashboard-skeleton__search-field {
-  flex: 1;
-  margin: 0;
-}
-
-.dashboard-skeleton__table-row--access {
-  grid-template-columns: 1fr 1.3fr 0.8fr 1fr;
 }
 
 .dashboard-page-skeleton {
@@ -327,101 +59,6 @@
     animation: dashboard-skeleton-breathe 1.4s ease-in-out infinite alternate;
   }
 
-}
-
-@media (max-width: 1024px) {
-  .dashboard-skeleton__sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1;
-    width: 320px;
-    max-width: 85vw;
-    height: 100vh;
-    height: 100dvh;
-    transform: translateX(-100%);
-  }
-
-  .dashboard-skeleton__main {
-    width: 100%;
-    padding: 6rem 2rem 2rem;
-  }
-
-  .dashboard-skeleton__menu {
-    position: fixed;
-    top: 1.5rem;
-    left: 1.5rem;
-    z-index: 2;
-    display: block;
-    width: 52px;
-    height: 52px;
-    padding: 0;
-    border-radius: 14px;
-    background: #0b7ad0;
-  }
-
-  .dashboard-skeleton__header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.85rem;
-  }
-
-  .dashboard-skeleton__headline {
-    width: 100%;
-    gap: 0.5rem;
-  }
-
-  .dashboard-skeleton__subtitle {
-    width: min(42rem, 100%);
-  }
-
-}
-
-@media (max-width: 1023px) {
-
-  .dashboard-skeleton__reception {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 640px) {
-  .dashboard-skeleton__main {
-    padding: 5.5rem 1.5rem 1.5rem;
-  }
-
-  .dashboard-skeleton__menu {
-    top: 1.25rem;
-    left: 1.25rem;
-    width: 48px;
-    height: 48px;
-  }
-
-  .dashboard-skeleton__header {
-    gap: 0.65rem;
-  }
-
-  .dashboard-skeleton__welcome {
-    width: min(15rem, 90vw);
-    height: 1.75rem;
-  }
-
-  .dashboard-skeleton__subtitle {
-    width: 100%;
-    gap: 0.3rem;
-  }
-
-  .dashboard-skeleton__stat-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .dashboard-skeleton__table-row--access {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.5rem;
-  }
-}
-
-.dashboard-skeleton[data-variant='user'][data-page='overview'] {
-  background: #f3f3f3;
 }
 
 /* ================================================================
@@ -633,12 +270,6 @@
 }
 
 /* rasgos: the donut and the category list */
-
-
-
-
-
-
 
 /* farmacogenética, enfermedades, guía: panels of label/value pairs */
 .cskel-panels {

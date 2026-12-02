@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, Download, Eye, EyeOff, FileText, KeyRound, LogOut, Pencil, Trash2, UserRound } from 'lucide-react';
 import { useSession } from '../../hooks/useSession';
-import { useAuthSession } from '../../contexts/AuthContext';
+import { useAuthSession } from '../../contexts/auth-session';
 import { usePasswordValidation } from '../../hooks/usePasswordValidation';
 import { API_ENDPOINTS, apiRequest, clearToken } from '../../config/api';
 import { RESULT_MODULES } from '../../config/resultNav';

@@ -5,6 +5,7 @@ import AccountMenu from '../../components/AccountMenu/AccountMenu';
 import Buttondownload from '../../components/Buttondownload';
 import DnaHelix from '../../components/DnaHelix/DnaHelix';
 import { useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
+import { useModuleTour } from '../../hooks/useModuleTour';
 import { ancestryGroups, helixReadings, helixTeasers } from './helixTeasers';
 import ModuleTitle from '../../components/ModuleTitle/ModuleTitle';
 import HelixMessages from './HelixMessages';
@@ -35,6 +36,7 @@ const Dashboard = ({ user, onLogout }) => {
   const entering = useRef(false);
   const navigate = useNavigate();
   const results = useLatestGenomicsResults();
+  const tour = useModuleTour('dashboard', results.status === 'ready', user?.id);
 
   useEffect(() => {
     try { sessionStorage.setItem(SLOT_KEY, String(active)); } catch { /* private mode: start on Ancestría */ }
@@ -59,7 +61,9 @@ const Dashboard = ({ user, onLogout }) => {
     let idle = 0, step = 0, since = 0;
     const wait = (ms) => { clearTimeout(step); step = setTimeout(next, ms); };
     function next() {
-      if (!document.hidden && !entering.current) setActive((a) => (a + 1) % MODULES.length);
+      // the guided tour is explaining what is on show: the helix holds still under it
+      const guided = document.body.classList.contains('driver-active');
+      if (!document.hidden && !entering.current && !guided) setActive((a) => (a + 1) % MODULES.length);
       since = Date.now();
       wait(TOUR_MIN_MS);
     }
@@ -154,7 +158,12 @@ const Dashboard = ({ user, onLogout }) => {
         <section className="hx" aria-labelledby="hx-title" ref={stage}>
           <header className="hx__bar">
             <p className="hx__hello">{firstName ? `Hola, ${firstName}` : 'Hola'}</p>
-            <AccountMenu user={user} onLogout={onLogout} />
+            <div className="hx__end">
+              <button type="button" className="hx__help" onClick={tour.start} aria-label="Cómo leer esta página" title="Cómo leer esta página" data-tour="help">
+                <span aria-hidden="true">?</span>
+              </button>
+              <AccountMenu user={user} onLogout={onLogout} />
+            </div>
           </header>
 
           <div className="hx__stage">
@@ -167,6 +176,9 @@ const Dashboard = ({ user, onLogout }) => {
             />
           </div>
 
+          {/* the right half, where Genomin's lines float: only the guided tour points at it */}
+          <div className="hx__tour-zone" aria-hidden="true" data-tour="genomin-zone" />
+
           {results.status === 'ready' && (
             <HelixMessages root={stage} moduleKey={module.key} readings={readings[module.key]} rung={module.rung} onLine={onLine} />
           )}
@@ -176,7 +188,7 @@ const Dashboard = ({ user, onLogout }) => {
             {/* the figure and the way in; on the phone the list carries both, so these step aside */}
             <div className="hx__way">
               {line && <p className="hx__line" key={`${module.key}-${results.status}`} aria-busy={results.status === 'loading'}>{line}</p>}
-              <Link to={module.href} className="hx__enter" onClick={enter} key={`${module.key}-cta`}>
+              <Link to={module.href} className="hx__enter" onClick={enter} key={`${module.key}-cta`} data-tour="enter">
                 <span className="hx__enter-text">{module.cta}</span>
                 <ArrowRight className="hx__enter-arrow" size={22} strokeWidth={2.25} aria-hidden="true" />
               </Link>
@@ -184,7 +196,7 @@ const Dashboard = ({ user, onLogout }) => {
 
             {/* The legend of the helix: same order top to bottom, each dot the colour of its stretch.
                 On the phone it is the list over the helix: scrolling it turns the helix, the centred one enters. */}
-            <nav className="hx__mods" aria-label="Módulos" ref={list} onScroll={onListScroll}>
+            <nav className="hx__mods" aria-label="Módulos" ref={list} onScroll={onListScroll} data-tour="modules">
               <ul>
                 {MODULES.map((m, i) => (
                   <li key={m.key}>

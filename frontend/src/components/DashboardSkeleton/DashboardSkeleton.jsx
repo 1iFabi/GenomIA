@@ -3,17 +3,13 @@ import { RESULT_MODULES, SLOT_KEY } from '../../config/resultNav';
 import { RasgosPageSkeleton } from '../../pages/Rasgos/RasgosLoading';
 import { FarmacoPageSkeleton } from '../../pages/Farmacogenetica/FarmacoLoading';
 import ContinentDeckSkeleton from '../ContinentExplorer/ContinentDeckSkeleton';
+import { StaffPageSkeleton } from '../../pages/Admin/StaffLoading';
+import { AnalystPageSkeleton } from '../../pages/Postlogin/AnalystLoading';
 import '../ContinentExplorer/ContinentExplorer.css';
+import { panelOf, readPanelHint } from '../../lib/panelHint';
 import './DashboardSkeleton.css';
 
-const getDashboardRole = (user) => {
-  const roles = Array.isArray(user?.roles) ? user.roles : [];
-
-  if (user?.is_admin || user?.is_staff || roles.includes('ADMIN')) return 'admin';
-  if (user?.is_analyst || roles.includes('ANALISTA')) return 'analyst';
-  if (user?.is_reception || roles.includes('RECEPCION')) return 'reception';
-  return 'user';
-};
+const getDashboardRole = (user) => panelOf(user) ?? 'user';
 
 export const SkeletonBlock = ({ className = '', ...props }) => (
   <span
@@ -202,127 +198,31 @@ export const ClientPageSkeleton = ({ page }) => {
   );
 };
 
-const OverviewDashboardSkeleton = ({ variant }) => (
-  <div className={`dashboard-skeleton__overview dashboard-skeleton__overview--${variant}`}>
-    <div className="dashboard-skeleton__stat-grid">
-      {Array.from({ length: 3 }, (_, index) => (
-        <div className="dashboard-skeleton__stat-card" key={index}>
-          <SkeletonBlock className="dashboard-skeleton__stat-label" />
-          <SkeletonBlock className="dashboard-skeleton__stat-value" />
-        </div>
-      ))}
-    </div>
-    {variant === 'admin' && (
-      <div className="dashboard-skeleton__admin-card">
-        <SkeletonBlock className="dashboard-skeleton__panel-title" />
-        <SkeletonBlock className="dashboard-skeleton__neutral-line" />
-        <SkeletonBlock className="dashboard-skeleton__neutral-line dashboard-skeleton__neutral-line--short" />
-        <SkeletonBlock className="dashboard-skeleton__result-action" />
-      </div>
-    )}
-  </div>
-);
-
-const ReceptionDashboardSkeleton = () => (
-  <div className="dashboard-skeleton__reception">
-    <div className="dashboard-skeleton__search-panel">
-      <SkeletonBlock className="dashboard-skeleton__panel-title" />
-      <SkeletonBlock className="dashboard-skeleton__neutral-line" />
-      <SkeletonBlock className="dashboard-skeleton__search-field" />
-      <SkeletonBlock className="dashboard-skeleton__search-action" />
-    </div>
-  </div>
-);
-
 const CLIENT_PAGES = ['ancestria', 'farmacogenetica', 'enfermedades', 'modulos', 'rasgos'];
 
-const dashboardPages = {
-  rasgos: 'rasgos',
-  ancestria: 'ancestria',
-  farmacogenetica: 'farmacogenetica',
-  enfermedades: 'enfermedades',
-  modulos: 'modulos',
-  'admin/analysts': 'analysts',
+// Staff pages with their own route; the old access list now lives in Usuarios.
+const STAFF_ROUTES = {
+  'admin/usuarios': 'admin_users',
+  'admin/analysts': 'admin_users',
+  'admin/actividad': 'admin_activity',
+  'recepcion/recibidas': 'reception_received',
 };
+// What each role sees at /dashboard itself.
+const STAFF_HOME = { admin: 'admin_overview', reception: 'reception' };
 
-// Staff access list (/dashboard/admin/analysts); every result page uses ClientPageSkeleton.
-const DashboardReportSkeleton = () => (
-  <div className="dashboard-skeleton__report">
-    <div className="dashboard-skeleton__report-toolbar">
-      <SkeletonBlock className="dashboard-skeleton__search-field" />
-      <SkeletonBlock className="dashboard-skeleton__search-action" />
-    </div>
-    <div className="dashboard-skeleton__report-panel">
-      <SkeletonBlock className="dashboard-skeleton__panel-title" />
-      {Array.from({ length: 5 }, (_, index) => (
-        <div className="dashboard-skeleton__table-row dashboard-skeleton__table-row--access" key={index}>
-          <SkeletonBlock /><SkeletonBlock /><SkeletonBlock /><SkeletonBlock />
-        </div>
-      ))}
-    </div>
-  </div>
-);
-
-const DashboardSkeleton = ({ variant = 'neutral', pathname = '/dashboard' }) => {
+/** The page while the session or its code loads, drawn in the layout of the page about to open. */
+const DashboardSkeleton = ({ variant: given = 'neutral', pathname = '/dashboard' }) => {
+  // role still unknown: staff get the panel this browser opened last
+  const variant = given === 'neutral' ? readPanelHint() ?? 'neutral' : given;
   const route = pathname.replace(/^\/dashboard\/?/, '').replace(/\/+$/, '');
-  const page = dashboardPages[route] ?? 'overview';
-  const pageLabel = page === 'overview' ? 'panel' : page === 'analysts' ? 'usuarios' : route;
-  const resolvedVariant = ['neutral', 'user', 'admin', 'analyst', 'reception'].includes(variant)
-    ? variant
-    : 'neutral';
 
-  // Clients are almost everyone who opens /dashboard: while the session is still unknown, show their stage.
-  if (page === 'overview' && (resolvedVariant === 'neutral' || resolvedVariant === 'user')) return <ClientStageSkeleton />;
   // Result pages look the same for every role.
-  if (CLIENT_PAGES.includes(page)) return <ClientPageSkeleton page={page} />;
-
-  return (
-    <div
-      className="dashboard-skeleton"
-      data-variant={resolvedVariant}
-      data-page={page}
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-    >
-      <span className="dashboard-skeleton__announcement">Cargando {pageLabel}</span>
-
-      <aside className="dashboard-skeleton__sidebar" aria-hidden="true">
-        <span className="dashboard-skeleton__sidebar-brand" />
-        <div className="dashboard-skeleton__sidebar-nav">
-          <span className="dashboard-skeleton__sidebar-item" />
-          <span className="dashboard-skeleton__sidebar-item" />
-          <span className="dashboard-skeleton__sidebar-item" />
-        </div>
-        <div className="dashboard-skeleton__sidebar-footer">
-          <span className="dashboard-skeleton__sidebar-item" />
-          <span className="dashboard-skeleton__sidebar-item" />
-        </div>
-      </aside>
-
-      <span className="dashboard-skeleton__menu" aria-hidden="true" />
-
-      <main className="dashboard-skeleton__main" aria-hidden="true">
-        <header className="dashboard-skeleton__header">
-          <div className="dashboard-skeleton__headline">
-            <SkeletonBlock className="dashboard-skeleton__welcome" />
-            <div className="dashboard-skeleton__subtitle">
-              <SkeletonBlock />
-              <SkeletonBlock />
-            </div>
-          </div>
-        </header>
-
-        <section className={`dashboard-skeleton__content dashboard-skeleton__content--${resolvedVariant}`}>
-          {page === 'analysts' && <DashboardReportSkeleton />}
-          {page === 'overview' && (resolvedVariant === 'admin' || resolvedVariant === 'analyst') && (
-            <OverviewDashboardSkeleton variant={resolvedVariant} />
-          )}
-          {page === 'overview' && resolvedVariant === 'reception' && <ReceptionDashboardSkeleton />}
-        </section>
-      </main>
-    </div>
-  );
+  if (CLIENT_PAGES.includes(route)) return <ClientPageSkeleton page={route} />;
+  if (STAFF_ROUTES[route]) return <StaffPageSkeleton page={STAFF_ROUTES[route]} />;
+  if (variant === 'analyst') return <AnalystPageSkeleton />;
+  if (STAFF_HOME[variant]) return <StaffPageSkeleton page={STAFF_HOME[variant]} />;
+  // Clients are almost everyone who opens /dashboard: while the session is still unknown, show their stage.
+  return <ClientStageSkeleton />;
 };
 
 DashboardSkeleton.getRoleVariant = getDashboardRole;

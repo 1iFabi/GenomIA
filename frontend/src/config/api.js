@@ -132,7 +132,7 @@ export const apiRequest = async (endpoint, options = {}) => {
       || (GOOGLE_SESSION_ENDPOINTS.has(endpoint) && data?.success === true);
     if (opensSession && method === 'POST' && response.ok && requestAuthRevision === authRevision) {
       // A login started before logout must not reopen the shared session.
-      // The next session consumer loads ME after the existing login navigation delay.
+      // The session provider reloads ME right away, during the login page's success delay.
       notifyAuthChange({ type: 'login' });
     } else if (response.status === 401 && requestAuthRevision === authRevision
       && endpoint !== API_ENDPOINTS.LOGIN && endpoint !== API_ENDPOINTS.LOGOUT) {

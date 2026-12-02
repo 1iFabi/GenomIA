@@ -121,8 +121,9 @@ describe('ProtectedRoute', () => {
       data: { user: { id: 12, roles: ['RECEPCION'] } },
     }));
 
-    expect(view.querySelector('.dashboard-skeleton')?.getAttribute('data-variant'))
-      .toBe('reception');
+    // the reception desk's own layout: its title and search form
+    expect(view.querySelector('.pgx-title')?.textContent).toBe('Recepción');
+    expect(view.querySelector('.rcp-search')).not.toBeNull();
     expect(view.querySelectorAll('[role="status"]')).toHaveLength(1);
     expect(view.querySelector('[data-testid="protected-dashboard"]')).toBeNull();
 

@@ -7,7 +7,9 @@ import { useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
 import { AuthProvider } from '../../contexts/AuthContext';
 import ProtectedRoute from '../../components/ProtectedRoute';
 import Farmacogenetica from './Farmacogenetica';
+import { useModuleTour } from '../../hooks/useModuleTour';
 
+vi.mock('../../hooks/useModuleTour', () => ({ useModuleTour: vi.fn(() => ({ start: vi.fn() })) }));
 vi.mock('../../hooks/useLatestGenomicsResults', async (importOriginal) => ({
   ...await importOriginal(), useLatestGenomicsResults: vi.fn(),
 }));
@@ -107,6 +109,12 @@ afterEach(async () => {
 });
 
 describe('pharmacogenetics results', () => {
+  it('marks the tour steps and starts its tour once the results are ready', async () => {
+    await renderPage();
+    expect(vi.mocked(useModuleTour).mock.calls.at(-1).slice(0, 2)).toEqual(['pharmacogenetics', true]);
+    for (const target of ['groups', 'search', 'table']) expect(container.querySelector(`[data-tour="${target}"]`), target).not.toBeNull();
+  });
+
   it('lists every medication its genes decide in one table, grouped by what the guideline says', async () => {
     await renderPage();
     expectShell();

@@ -1,8 +1,10 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import DashboardSkeleton, { DashboardPageSkeleton, SkeletonBlock } from './DashboardSkeleton';
+
+vi.mock('../../hooks/useSession', () => ({ useSession: () => ({ user: null }) }));
 
 
 let container;
@@ -79,16 +81,44 @@ describe('DashboardSkeleton', () => {
     expect(view.querySelector('.dashboard-skeleton__sidebar, button, a')).toBeNull();
   });
 
-  it('keeps the staff access list skeleton', async () => {
-    const view = await render(<DashboardSkeleton variant="admin" pathname="/dashboard/admin/analysts" />);
-    expect(view.querySelectorAll('.dashboard-skeleton__table-row--access')).toHaveLength(5);
+  it.each([
+    ['admin', '/dashboard', 'Resumen', '.adm-figure', 3],
+    ['admin', '/dashboard/admin/usuarios', 'Usuarios', '.adm-tabs li', 5],
+    ['admin', '/dashboard/admin/analysts', 'Usuarios', '.pgx-row--ghost', 6],
+    ['admin', '/dashboard/admin/actividad', 'Actividad', '.pgx-row--ghost', 6],
+    ['reception', '/dashboard', 'Recepción', '.rcp-search .pgx-search', 1],
+    ['reception', '/dashboard/recepcion/recibidas', 'Recibidas', '.pgx-row--ghost', 6],
+    ['analyst', '/dashboard', 'Cola de muestras', '.an-kpis dt', 4],
+  ])('draws the %s page at %s in its own layout: bar, title and content', async (variant, pathname, title, selector, count) => {
+    const view = await render(
+      <MemoryRouter initialEntries={[pathname]}>
+        <DashboardSkeleton variant={variant} pathname={pathname} />
+      </MemoryRouter>
+    );
+    expect(view.querySelector('.dashboard-skeleton__sidebar, .dashboard-skeleton__stat-card')).toBeNull();
+    expect(view.querySelector('.rbar')).not.toBeNull();
+    expect(view.querySelector('.pgx-title')?.textContent).toBe(title);
+    expect(view.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(view.querySelectorAll(selector)).toHaveLength(count);
   });
 
-  it.each(['admin', 'analyst', 'reception'])('supports the %s dashboard variant', async (variant) => {
-    const view = await render(<DashboardSkeleton variant={variant} />);
+  it.each([
+    ['analyst', '.an-kpis'],
+    ['reception', '.rcp-search'],
+    ['admin', '.adm-figures'],
+  ])('while the session is unknown, opens on the last %s panel instead of the client stage', async (panel, selector) => {
+    localStorage.setItem('genomia:panel', panel);
+    const view = await render(<MemoryRouter><DashboardSkeleton variant="neutral" /></MemoryRouter>);
+    localStorage.removeItem('genomia:panel');
+    expect(view.querySelector('.cskel-stage')).toBeNull();
+    expect(view.querySelector(selector)).not.toBeNull();
+  });
 
-    expect(view.querySelector('.dashboard-skeleton')?.getAttribute('data-variant')).toBe(variant);
-    expect(view.querySelector('.dashboard-skeleton__content')).not.toBeNull();
+  it('ignores an unknown panel hint and shows the client stage', async () => {
+    localStorage.setItem('genomia:panel', 'root');
+    const view = await render(<DashboardSkeleton variant="neutral" />);
+    localStorage.removeItem('genomia:panel');
+    expect(view.querySelector('.cskel-stage')).not.toBeNull();
   });
 
   it('provides reusable accessible blocks and page loading wrappers', async () => {

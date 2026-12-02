@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { clearToken } from '../../config/api';
 import { moduleRows, useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
 import { useSession } from '../../hooks/useSession';
+import { useModuleTour } from '../../hooks/useModuleTour';
 import ModuleTitle from '../../components/ModuleTitle/ModuleTitle';
 import ResultsBar from '../../components/ResultsBar/ResultsBar';
 import { CATEGORY_PLAIN, alsoFor, below, zOf } from './polygenic';
@@ -42,11 +43,11 @@ const Bell = ({ percentile }) => {
   );
 };
 
-const Row = ({ risk, open, onToggle, detailId }) => {
+const Row = ({ risk, open, onToggle, detailId, tourMark }) => {
   const name = risk.label || risk.condition;
   const lower = name.toLowerCase();
   return (
-    <div className={`pgs-row${open ? ' is-open' : ''}`}>
+    <div className={`pgs-row${open ? ' is-open' : ''}`} data-tour={tourMark}>
       <button type="button" className="pgs-row__head" aria-expanded={open} aria-controls={open ? detailId : undefined}
         onClick={onToggle}>
         <span className="pgs-row__name">{name}</span>
@@ -107,6 +108,7 @@ const Poligenico = () => {
   const failed = ['permission', 'error'].includes(status);
   const [open, setOpen] = useState(0);
   const uid = useId();
+  const tour = useModuleTour('polygenic_risk', status === 'ready', user?.id);
 
   // The dashboard's risk card links here with #polygenic_risk.
   useEffect(() => {
@@ -124,12 +126,12 @@ const Poligenico = () => {
   return (
     <div className="pgs">
       <main className="pgs-main-content">
-        <ResultsBar user={user} onLogout={handleLogout} />
+        <ResultsBar user={user} onLogout={handleLogout} onHelp={tour.start} />
         <div className="pgx">
           <header className="pgs-hero">
             <ModuleTitle className="pgs-title" moduleKey="polygenic_risk" />
             {status === 'ready' && (
-              <p className="pgs-lede">Para cada condición sumamos muchas variantes pequeñas y vemos <b>dónde queda tu
+              <p className="pgs-lede" data-tour="intro">Para cada condición sumamos muchas variantes pequeñas y vemos <b>dónde queda tu
                 puntaje entre 100 personas</b>. Es tu lugar en la fila, no tu probabilidad de enfermar.</p>
             )}
           </header>
@@ -145,6 +147,7 @@ const Poligenico = () => {
                 <h2 className="pgs-sr" id="polygenic_risk-title">Tus condiciones</h2>
                 {risks.map((risk, index) => (
                   <Row key={risk.condition} risk={risk} open={open === index} detailId={`${uid}-${index}`}
+                    tourMark={index === 0 ? 'condition' : undefined}
                     onToggle={() => setOpen(open === index ? null : index)} />
                 ))}
               </section>

@@ -50,6 +50,55 @@
   gap: 1rem;
 }
 
+/* an empty box over the helix's right half, for the guided tour to light up */
+.hx__tour-zone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 50%;
+  pointer-events: none;
+}
+
+.hx__end {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* the guided tour's "?", the same circle as on the module bar */
+.hx__help {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hx__help:hover {
+  transform: scale(1.06);
+}
+
+.hx__help:active {
+  transform: scale(0.94);
+}
+
+.hx__help:focus-visible {
+  outline: 2px solid var(--rung);
+  outline-offset: 2px;
+}
+
 .hx__hello {
   margin: 0;
   font-size: clamp(1.25rem, 1.6vw, 1.5rem);

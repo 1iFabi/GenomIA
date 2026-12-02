@@ -43,6 +43,7 @@ const AccountMenu = ({ user, onLogout, className = '', role = 'Cliente GenomIA' 
         type="button"
         ref={toggle}
         className="acct__toggle"
+        data-tour="account"
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
         aria-expanded={open}

@@ -8,6 +8,7 @@ import { PieCenter } from '../../components/charts/pie-center';
 import { clearToken } from '../../config/api';
 import { moduleRows, useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
 import { useSession } from '../../hooks/useSession';
+import { useModuleTour } from '../../hooks/useModuleTour';
 import ResultsBar from '../../components/ResultsBar/ResultsBar';
 import RasgosDetail from './RasgosDetail';
 import { RasgosHeader, RasgosLoadingContent } from './RasgosLoading';
@@ -111,6 +112,7 @@ const Rasgos = () => {
   const [categoryName, setCategoryName] = useState(null);
   const category = groups.find((group) => group.name === categoryName);
   const reduce = useReducedMotion();
+  const tour = useModuleTour('traits', status === 'ready', user?.id);
   // The first overview after loading only fades in over the skeleton, which already holds its place.
   const fromLoading = useRef(status === 'loading');
   useEffect(() => {
@@ -132,7 +134,7 @@ const Rasgos = () => {
   return (
     <div className="rasgos-layout">
       <main className="rasgos-layout__main">
-        <ResultsBar user={user} onLogout={handleLogout} />
+        <ResultsBar user={user} onLogout={handleLogout} onHelp={tour.start} />
         <div className="rasgos-page">
           <RasgosHeader />
           {!['loading', 'ready'].includes(status) && (
@@ -165,6 +167,7 @@ const Rasgos = () => {
               <div className="rasgos-overview__body">
               <div
                 className="rasgos-overview__chart"
+                data-tour="chart"
                 role="group"
                 aria-label={`Distribución de rasgos por categoría. Total: ${traitCount(traits.length)}.`}
               >
@@ -207,7 +210,7 @@ const Rasgos = () => {
                   </PieCenter>
                 </PieChart>
               </div>
-              <div className="rasgos-overview__legend" aria-label="Categorías de rasgos">
+              <div className="rasgos-overview__legend" aria-label="Categorías de rasgos" data-tour="categories">
                 {groups.map((group) => (
                   <button
                     key={group.name}

@@ -7,8 +7,10 @@ import { useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
 import { AuthProvider } from '../../contexts/AuthContext';
 import ProtectedRoute from '../../components/ProtectedRoute';
 import Rasgos from './Rasgos';
+import { useModuleTour } from '../../hooks/useModuleTour';
 
 
+vi.mock('../../hooks/useModuleTour', () => ({ useModuleTour: vi.fn(() => ({ start: vi.fn() })) }));
 vi.mock('../../hooks/useLatestGenomicsResults', async (importOriginal) => ({
   ...await importOriginal(), useLatestGenomicsResults: vi.fn(),
 }));
@@ -112,6 +114,12 @@ afterEach(async () => {
 });
 
 describe('traits results', () => {
+  it('marks the tour steps and starts its tour once the results are ready', async () => {
+    await renderPage();
+    expect(vi.mocked(useModuleTour).mock.calls.at(-1).slice(0, 2)).toEqual(['traits', true]);
+    for (const target of ['chart', 'categories']) expect(container.querySelector(`[data-tour="${target}"]`), target).not.toBeNull();
+  });
+
   it('shows trait results without the ready banner or summary disclaimer', async () => {
     state.data.modules.traits = [makeTrait('Rápido', {
       options: [{ result: 'Rápido', frequency: 0.5 }, { result: 'Lento', frequency: 0.48 }],

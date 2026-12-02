@@ -31,8 +31,9 @@ const activeIndex = (modules, pathname, hash) => modules.findIndex((m) => {
  * pointer, so hovering never moves the dots.
  * Staff pages pass their own `modules` (and `back={false}`, as they have no helix to go back to); only
  * the client modules remember the one on show for the helix.
+ * A page with a guided tour passes `onHelp`, and the bar shows a "?" that reopens it.
  */
-const ResultsBar = ({ user, onLogout, modules = RESULT_MODULES, back = true, accountRole }) => {
+const ResultsBar = ({ user, onLogout, modules = RESULT_MODULES, back = true, accountRole, onHelp }) => {
   const { pathname, hash } = useLocation();
   const client = modules === RESULT_MODULES;
   const active = activeIndex(modules, pathname, hash);
@@ -96,7 +97,7 @@ const ResultsBar = ({ user, onLogout, modules = RESULT_MODULES, back = true, acc
         </Link>
       )}
 
-      <nav className="rbar__strand" aria-label="Módulos">
+      <nav className="rbar__strand" aria-label="Módulos" data-tour="modules">
         {shown >= 0 && <Motion.span className="rbar__pill" aria-hidden="true" style={{ x, width }} />}
         {modules.map((m, i) => (
           <Link
@@ -119,7 +120,14 @@ const ResultsBar = ({ user, onLogout, modules = RESULT_MODULES, back = true, acc
         ))}
       </nav>
 
-      <AccountMenu user={user} onLogout={onLogout} role={accountRole} />
+      <div className="rbar__end">
+        {onHelp && (
+          <button type="button" className="rbar__help" onClick={onHelp} aria-label="Cómo leer esta página" title="Cómo leer esta página" data-tour="help">
+            <span aria-hidden="true">?</span>
+          </button>
+        )}
+        <AccountMenu user={user} onLogout={onLogout} role={accountRole} />
+      </div>
     </header>
     </>
   );

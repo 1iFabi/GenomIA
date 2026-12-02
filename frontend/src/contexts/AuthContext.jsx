@@ -1,8 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { API_ENDPOINTS, apiRequest, subscribeAuthChanges } from '../config/api';
+import { panelOf, writePanelHint } from '../lib/panelHint';
+import { AuthContext } from './auth-session';
 
-const AuthContext = createContext(null);
 const initialSession = () => ({ user: null, loading: true });
+
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(initialSession);
@@ -12,19 +14,11 @@ export function AuthProvider({ children }) {
   const signedOut = useRef(false);
 
   const publish = useCallback((next) => {
+    // remember the panel for the next reload's skeleton; a signed-out or client session forgets it
+    if (!next.loading) writePanelHint(panelOf(next.user));
     sessionRef.current = next;
     setSession(next);
   }, []);
-
-  useEffect(() => subscribeAuthChanges(({ type }) => {
-    generation.current += 1;
-    pendingRequest.current = null;
-    signedOut.current = type === 'logout';
-    publish(type === 'login' ? initialSession() : {
-      user: null,
-      loading: false,
-    });
-  }), [publish]);
 
   const ensureSession = useCallback(() => {
     if (sessionRef.current.user || signedOut.current || pendingRequest.current) return;
@@ -48,6 +42,18 @@ export function AuthProvider({ children }) {
     })();
   }, [publish]);
 
+  useEffect(() => subscribeAuthChanges(({ type }) => {
+    generation.current += 1;
+    pendingRequest.current = null;
+    signedOut.current = type === 'logout';
+    publish(type === 'login' ? initialSession() : {
+      user: null,
+      loading: false,
+    });
+    // Load the new user while the login page still shows its success, so the dashboard opens on the right role.
+    if (type === 'login') ensureSession();
+  }), [publish, ensureSession]);
+
   // A PATCH to /me answers with the new user; publishing it spares a reload of the session.
   const updateUser = useCallback((user) => {
     if (sessionRef.current.user) publish({ user, loading: false });
@@ -58,10 +64,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuthSession() {
-  const session = useContext(AuthContext);
-  if (!session) throw new Error('useSession requires an AuthProvider');
-  return session;
 }

@@ -7,7 +7,9 @@ import { useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
 import { AuthProvider } from '../../contexts/AuthContext';
 import ProtectedRoute from '../../components/ProtectedRoute';
 import Enfermedades from './Enfermedades';
+import { useModuleTour } from '../../hooks/useModuleTour';
 
+vi.mock('../../hooks/useModuleTour', () => ({ useModuleTour: vi.fn(() => ({ start: vi.fn() })) }));
 vi.mock('../../hooks/useLatestGenomicsResults', async (importOriginal) => ({
   ...await importOriginal(), useLatestGenomicsResults: vi.fn(),
 }));
@@ -104,6 +106,12 @@ afterEach(async () => {
 });
 
 describe('risk results', () => {
+  it('marks the tour steps and starts its tour once the results are ready', async () => {
+    await renderPage();
+    expect(vi.mocked(useModuleTour).mock.calls.at(-1).slice(0, 2)).toEqual(['polygenic_risk', true]);
+    for (const target of ['intro', 'condition']) expect(container.querySelector(`[data-tour="${target}"]`), target).not.toBeNull();
+  });
+
   it('shows polygenic percentiles without the backend disclaimer', async () => {
     await renderPage();
     expectShell();

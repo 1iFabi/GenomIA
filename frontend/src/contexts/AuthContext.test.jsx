@@ -121,16 +121,16 @@ describe('shared current user', () => {
     expect(meCalls()).toHaveLength(1);
   });
 
-  it('invalidates on successful login started after logout but waits for a later consumer mount to load the new user', async () => {
+  it('loads the new user as soon as a login after logout succeeds, so the dashboard opens on the right role', async () => {
     await render(<Probe />);
     await act(async () => { await clearToken(); });
     fetch.mockImplementation(async (url) => reply(url === API_ENDPOINTS.ME
-      ? { user: { name: 'Grace', service_status: 'COMPLETED' } } : {}));
+      ? { user: { name: 'Grace', roles: ['RECEPCION'] } } : {}));
     await act(async () => { await apiRequest(API_ENDPOINTS.LOGIN, { method: 'POST', body: '{}' }); });
-    expect(current().user).toBeNull();
-    expect(meCalls()).toHaveLength(1);
-    await render(<Probe key="after-login" />);
     expect(current().user.name).toBe('Grace');
+    expect(meCalls()).toHaveLength(2);
+    expect(localStorage.getItem('genomia:panel')).toBe('reception');
+    await render(<Probe key="after-login" />);
     expect(meCalls()).toHaveLength(2);
   });
 

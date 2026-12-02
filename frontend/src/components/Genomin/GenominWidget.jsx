@@ -136,6 +136,7 @@ export default function GenominWidget() {
         <button
           type="button"
           className="genomin-launcher"
+          data-tour="genomin"
           aria-expanded={open}
           onClick={() => {
             setHover(false);

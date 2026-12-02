@@ -150,12 +150,12 @@ function GeneTip({ trait }) {
   );
 }
 
-function TraitRow({ trait, delay }) {
+function TraitRow({ trait, delay, tourMark }) {
   const options = Array.isArray(trait.options) ? trait.options : [];
   const mine = options.find((option) => option.result === trait.result);
   const total = options.reduce((sum, option) => sum + option.frequency, 0) || 1;
   return (
-    <article className="rasgos-trait" aria-labelledby={`trait-${trait.trait}`}>
+    <article className="rasgos-trait" aria-labelledby={`trait-${trait.trait}`} data-tour={tourMark}>
       <div className="rasgos-trait__head">
         <h3 className="rasgos-trait__title" id={`trait-${trait.trait}`}>{trait.label}</h3>
         {(trait.gene || trait.rsid) && (
@@ -235,7 +235,7 @@ function CategoryBody({ category, description, intro }) {
       </header>
       <div className="rasgos-detail__traits">
         {category.traits.map((trait, index) => (
-          <TraitRow key={trait.trait} trait={trait} delay={barDelay(index)} />
+          <TraitRow key={trait.trait} trait={trait} delay={barDelay(index)} tourMark={index === 0 ? 'trait' : undefined} />
         ))}
       </div>
     </div>

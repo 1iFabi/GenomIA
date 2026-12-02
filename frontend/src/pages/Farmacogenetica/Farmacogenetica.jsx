@@ -4,6 +4,7 @@ import { ChevronDown, ChevronsUpDown, Search, X } from 'lucide-react';
 import { clearToken } from '../../config/api';
 import { moduleRows, useLatestGenomicsResults } from '../../hooks/useLatestGenomicsResults';
 import { useSession } from '../../hooks/useSession';
+import { useModuleTour } from '../../hooks/useModuleTour';
 import ModuleTitle from '../../components/ModuleTitle/ModuleTitle';
 import ResultsBar from '../../components/ResultsBar/ResultsBar';
 import { PGX_TITLE, PgxLoadingContent } from './FarmacoLoading';
@@ -65,7 +66,7 @@ const Verdict = ({ v }) => <span className="pgx-verdict"><i className={`pgx-dot 
 const PartitionBar = ({ counts, filter, onFilter }) => {
   const shown = ORDER.filter((v) => counts[v]);
   return (
-    <div className={`pgx-pbar${filter ? ' is-filtered' : ''}`} role="group" aria-label="Filtrar por efecto">
+    <div className={`pgx-pbar${filter ? ' is-filtered' : ''}`} role="group" aria-label="Filtrar por efecto" data-tour="groups">
       {shown.map((v) => (
         <button key={v} type="button" className={`pgx-pbar__seg pgx-pbar__seg--${v}`} style={{ flexGrow: counts[v] }}
           aria-pressed={filter === v} onClick={() => onFilter(filter === v ? null : v)}>
@@ -139,7 +140,7 @@ const MedTable = ({ table }) => {
       <PartitionBar counts={table.counts} filter={filter} onFilter={setFilter} />
       <div className="pgx-table">
         <div className="pgx-table__bar">
-          <label className="pgx-search">
+          <label className="pgx-search" data-tour="search">
             <Search size={17} aria-hidden="true" />
             <span className="pgx-sr">Buscar remedio</span>
             <input type="search" autoComplete="off" placeholder="Buscar remedio" value={query}
@@ -163,7 +164,7 @@ const MedTable = ({ table }) => {
             </tr>
           </thead>
           <tbody>
-            {rows.map((med) => {
+            {rows.map((med, index) => {
               const header = sort[0] === 'v' && med.v !== group;
               group = med.v;
               const isOpen = open === med.name;
@@ -171,7 +172,7 @@ const MedTable = ({ table }) => {
               return (
                 <Fragment key={med.name}>
                   {header && <tr className="pgx-group"><th colSpan={5} scope="rowgroup">{VERDICTS[med.v]}</th></tr>}
-                  <tr className={`pgx-row${isOpen ? ' is-open' : ''}`} data-med={med.name} onClick={() => toggle(med.name)}>
+                  <tr className={`pgx-row${isOpen ? ' is-open' : ''}`} data-med={med.name} data-tour={index === 0 ? 'table' : undefined} onClick={() => toggle(med.name)}>
                     <td>
                       <button type="button" className="pgx-row__name" aria-expanded={isOpen} aria-controls={isOpen ? detailId : undefined}>{med.name}</button>
                       <span className="pgx-row__use">{med.use || 'Fuera de tu examen'}</span>
@@ -207,6 +208,7 @@ const Farmacogenetica = () => {
   const status = results.status === 'ready' && !genes.length ? 'missing' : results.status;
   const failed = ['permission', 'error'].includes(status);
   const table = useMemo(() => buildTable(genes), [genes]);
+  const tour = useModuleTour('pharmacogenetics', status === 'ready', user?.id);
 
   const handleLogout = async () => {
     await clearToken();
@@ -216,7 +218,7 @@ const Farmacogenetica = () => {
   return (
     <div className="farmacogenetica-layout-new">
       <main className="farmaco-main-content">
-        <ResultsBar user={user} onLogout={handleLogout} />
+        <ResultsBar user={user} onLogout={handleLogout} onHelp={tour.start} />
         <div className="pgx">
           {status !== 'ready' && (
             status === 'loading' ? (
