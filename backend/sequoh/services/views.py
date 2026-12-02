@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -15,11 +13,10 @@ from accounts.models import AppUser, Role
 from accounts.roles import is_admin_or_analyst
 from participants.codes import new_client_code
 from participants.models import Participant
-from reception.models import ReceptionAccessLog
+from reception.models import RUT_CHECK_WINDOW, ReceptionAccessLog
 from services.models import Purchase, PurchaseStatus, Sample, ServiceRequest, ServiceStatus, ServiceStatusLog
 
 STATUS_SEQUENCE = ('WAITING_SAMPLE', 'SAMPLE_RECEIVED', 'PROCESSING', 'COMPLETED')
-RUT_CHECK_WINDOW = timedelta(minutes=30)
 
 
 def _lock_actor(user, roles):

@@ -2093,6 +2093,15 @@ class GeneticResultsAccessTests(TestCase):
         cache.set_many({f'zz-other-client-{n}': n for n in range(400)})
         self.assertEqual(attempt().status_code, 429)
 
+    def test_a_forged_forwarded_for_header_does_not_reset_the_login_counter(self):
+        # Behind one proxy, which appends the address it saw; whatever the client wrote before it is not trusted.
+        attempt = lambda n: self.client.post(
+            '/api/auth/login/', {'username': 'nobody@example.com', 'password': 'x'}, content_type='application/json',
+            HTTP_X_FORWARDED_FOR=f'10.9.{n}.1, 203.0.113.7')
+        for n in range(10):
+            self.assertEqual(attempt(n).status_code, 400)
+        self.assertEqual(attempt(99).status_code, 429)
+
 
 class SecurityEventAuditTests(TestCase):
     """Sessions, failures and role changes reach the audit log without personal data."""

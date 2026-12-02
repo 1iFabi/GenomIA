@@ -1,6 +1,12 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
+# How long a matching RUT check stays good for that receptionist and client: cashing the payment and
+# closing the reception (sample taken) both happen within one visit.
+RUT_CHECK_WINDOW = timedelta(hours=2)
 
 
 class ReceptionAccessLog(models.Model):

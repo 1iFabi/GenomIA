@@ -79,6 +79,9 @@ REST_FRAMEWORK = {
     ),
     # Rate limiting: solo se limita a las vistas que definen `throttle_scope`.
     # Las vistas sin scope se comportan como antes (sin limitación).
+    # Proxies in front of the app (the TLS proxy appends the client's address to X-Forwarded-For). Without it DRF
+    # keys the throttles on the whole header, which the client writes, so a new value each request skips them.
+    'NUM_PROXIES': int(os.getenv('NUM_PROXIES', '1')),
     'DEFAULT_THROTTLE_CLASSES': (
         'rest_framework.throttling.ScopedRateThrottle',
     ),

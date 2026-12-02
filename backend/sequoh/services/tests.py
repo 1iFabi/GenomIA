@@ -895,7 +895,7 @@ class ConfirmPaymentTests(ServiceFlowTestCase):
         for setup in (
             lambda: None,
             lambda: self.rut_checked(self.reception, self.owner, outcome='no_match'),
-            lambda: self.rut_checked(self.reception, self.owner, ago=timedelta(minutes=31)),
+            lambda: self.rut_checked(self.reception, self.owner, ago=timedelta(hours=2, minutes=1)),
             lambda: self.rut_checked(self.admin, self.owner),
             lambda: self.rut_checked(self.reception, self.analyst),
         ):
@@ -903,7 +903,8 @@ class ConfirmPaymentTests(ServiceFlowTestCase):
             response = self.post_json('/api/services/payments/', {'userId': self.owner.pk})
             self.assertEqual(response.status_code, 409, response.data)
         self.assertEqual(self.counts(), (0, 0, 0))
-        self.rut_checked(self.reception, self.owner, ago=timedelta(minutes=29))
+        # Same window as closing the reception: cashing in 40 minutes after the check still works.
+        self.rut_checked(self.reception, self.owner, ago=timedelta(minutes=40))
         self.assertEqual(self.post_json('/api/services/payments/', {'userId': self.owner.pk}).status_code, 201)
 
     def test_rejects_bad_bodies_and_ineligible_targets_without_writes(self):

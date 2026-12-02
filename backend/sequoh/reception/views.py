@@ -15,7 +15,7 @@ from accounts.models import AppUser, Role
 from accounts.roles import is_admin, is_reception
 from participants.models import Participant
 from accounts.audit import audit
-from reception.models import ReceptionAccessLog
+from reception.models import RUT_CHECK_WINDOW, ReceptionAccessLog
 from services.models import Sample
 from services.status import ClientStatus, get_service_projections
 
@@ -139,10 +139,6 @@ class ReceptionVerifyRutAPIView(CSRFDoubleSubmitMixin, APIView):
         _log(request, ReceptionAccessLog.Action.VERIFY_RUT, target_user_id=user_id,
              outcome='match' if matches else 'no_match')
         return Response({"matches": matches})
-
-
-# How long a matching RUT check stays good for closing that client's reception.
-RUT_CHECK_WINDOW = timedelta(hours=2)
 
 
 class ReceptionCompleteAPIView(CSRFDoubleSubmitMixin, APIView):
