@@ -135,10 +135,6 @@ class AdvanceServiceStatusAPIView(CSRFDoubleSubmitMixin, APIView):
                 Sample.objects.filter(service_request=service, status='pending_collection').update(
                     status='received', collected_at=timezone.now(),
                 )
-            if following.code == 'WAITING_SAMPLE':
-                Sample.objects.filter(service_request=service, status='received').update(
-                    status='pending_collection', collected_at=None,
-                )
             service.save(update_fields=update_fields)
             # The log is the trail: a step back is a new row (who, when, which state), history is never edited.
             log = ServiceStatusLog.objects.create(request=service, status=following, actor=actor)
@@ -151,12 +147,16 @@ class AdvanceServiceStatusAPIView(CSRFDoubleSubmitMixin, APIView):
 
 
 class RevertServiceStatusAPIView(AdvanceServiceStatusAPIView):
-    """Analyst undoes one step. Never from COMPLETED: the client already sees results, that is an admin decision."""
+    """Analyst sends an analysis back to "received" (e.g. it must be rerun).
+
+    Only from PROCESSING: once the lab received the tube it is never "por llegar" again, and
+    COMPLETED is an admin decision because the client already sees results.
+    """
     step = -1
     verb = 'revert'
 
     def movable_from(self):
-        return STATUS_SEQUENCE[1:-1]
+        return ('PROCESSING',)
 
 
 ROLE_LABELS = {Role.Code.ADMIN: 'Admin', Role.Code.ANALISTA: 'Analista', Role.Code.RECEPCION: 'Recepción'}

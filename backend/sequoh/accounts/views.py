@@ -1022,6 +1022,21 @@ class GetUsersAPIView(APIView):
                 since=Subquery(latest_log.values('changed_at')[:1]),
                 before=Subquery(latest_log.values('status__code')[1:2]),
             ).values('service_request_id', 'purchase__owner__django_user_id', 'status__code', 'sample', 'since', 'before')
+            services = list(services)
+            # reception's "Finalizar" for this exact Sample ID: newest per (client, code); staff name only
+            received = {}
+            for log in (ReceptionAccessLog.objects.select_related('actor__django_user')
+                        .filter(action=ReceptionAccessLog.Action.COMPLETE,
+                                target_user_id__in={s['purchase__owner__django_user_id'] for s in services})
+                        .order_by('created_at', 'pk')):
+                received[(log.target_user_id, log.query.upper())] = log
+            def reception_mark(service):
+                log = received.get((service['purchase__owner__django_user_id'], (service['sample'] or '').upper()))
+                if not log:
+                    return {"received_at": None, "received_by": None}
+                staff = log.actor.django_user
+                return {"received_at": log.created_at.isoformat(),
+                        "received_by": f'{staff.first_name} {staff.last_name}'.strip() or staff.username}
             return Response([{
                 "id": service['purchase__owner__django_user_id'],
                 "service_request_id": service['service_request_id'],
@@ -1030,6 +1045,7 @@ class GetUsersAPIView(APIView):
                 "status_since": service['since'].isoformat() if service['since'] else None,
                 # the last move went backwards: the lab corrected this sample
                 "step_back": is_step_back(service['status__code'], service['before']),
+                **reception_mark(service),
             } for service in services])
 
         # Admin: información completa

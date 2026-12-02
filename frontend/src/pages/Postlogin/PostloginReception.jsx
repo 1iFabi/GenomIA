@@ -238,8 +238,6 @@ const PostloginReception = () => {
       sections={RECEPTION_SECTIONS}
       section="reception"
       role={RECEPTION_ROLE_LABEL}
-      lede="Busca al cliente por su Sample ID para confirmar su pago o recibir su muestra."
-      note="Recepción. Las búsquedas, las verificaciones de RUT y las recepciones finalizadas quedan registradas."
     >
       <form className="rcp-search" role="search" onSubmit={(e) => { e.preventDefault(); search(query); }}>
         <label className="pgx-search">

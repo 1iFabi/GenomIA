@@ -185,6 +185,14 @@ RECEIVED_RANGES = {'today', 'week', 'all'}
 DESK_TZ = ZoneInfo('America/Santiago')
 
 
+def range_start(span):
+    """Start of 'today' or 'week' (today and the six days before) on the desk's clock; None for 'all'."""
+    if span == 'all':
+        return None
+    start = timezone.localtime(timezone=DESK_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    return start - timedelta(days=6) if span == 'week' else start
+
+
 def _parse_cursor(raw):
     """'<iso time>_<pk>' -> (time, pk); several logs can share one instant, so the pk breaks ties."""
     when, _, pk = (raw or '').rpartition('_')
@@ -213,9 +221,9 @@ class ReceptionReceivedAPIView(APIView):
 
         logs = (ReceptionAccessLog.objects.select_related('actor__django_user')
                 .filter(action=ReceptionAccessLog.Action.COMPLETE))
-        if span != 'all':
-            start = timezone.localtime(timezone=DESK_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
-            logs = logs.filter(created_at__gte=start - timedelta(days=6) if span == 'week' else start)
+        start = range_start(span)
+        if start:
+            logs = logs.filter(created_at__gte=start)
         q = (request.query_params.get('q') or '').strip()
         if q:
             logs = logs.filter(query__icontains=q)

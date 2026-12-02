@@ -1,6 +1,7 @@
 import json
 from urllib.parse import urlencode
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -77,18 +78,16 @@ class AdminOverviewTests(PanelFixtures, TestCase):
     def test_overview_counts(self):
         for name, code in (('done', 'COMPLETED'), ('wait', 'WAITING_SAMPLE'), ('proc', 'PROCESSING')):
             self.paid_service(User.objects.create_user(username=f'ov-{name}'), code)
-        unpaid = User.objects.create_user(username='ov-unpaid')
-        Purchase.objects.create(owner=unpaid.app_user, status=PurchaseStatus.objects.get(code='PENDING'))
+        User.objects.create_user(username='ov-no-service')
         self.paid_service(User.objects.create_user(username='ov-inactive', is_active=False))
 
         response = self.read_as(self.admin, OVERVIEW)
         self.assertEqual(response.status_code, 200, response.data)
         data = response.data
         self.assertEqual(set(data), {
-            'clients', 'purchases_pending', 'services_open', 'services_completed', 'stages', 'staff', 'generated_at',
+            'clients', 'services_open', 'services_completed', 'stages', 'generated_at',
         })
-        self.assertEqual((data['clients'], data['purchases_pending'], data['services_open'],
-                          data['services_completed']), (4, 1, 2, 1))
+        self.assertEqual((data['clients'], data['services_open'], data['services_completed']), (4, 2, 1))
         self.assertEqual([s['code'] for s in data['stages']],
                          ['WAITING_SAMPLE', 'SAMPLE_RECEIVED', 'PROCESSING', 'COMPLETED'])
         self.assertEqual([s['count'] for s in data['stages']], [1, 0, 1, 1])
@@ -105,14 +104,9 @@ class AdminOverviewTests(PanelFixtures, TestCase):
         self.assertIsNone(stages['COMPLETED']['oldest_days'])
         self.assertIsNone(stages['SAMPLE_RECEIVED']['oldest_days'])
 
-    def test_overview_staff_counts(self):
-        self.assertEqual(self.read_as(self.admin, OVERVIEW).data['staff'],
-                         {'ADMIN': 1, 'ANALISTA': 1, 'RECEPCION': 0})
-
     def test_overview_empty_database(self):
         data = self.read_as(self.admin, OVERVIEW).data
-        self.assertEqual((data['clients'], data['purchases_pending'], data['services_open'],
-                          data['services_completed']), (0, 0, 0, 0))
+        self.assertEqual((data['clients'], data['services_open'], data['services_completed']), (0, 0, 0))
         self.assertEqual([s['count'] for s in data['stages']], [0, 0, 0, 0])
 
     def test_stats_unchanged(self):
@@ -129,7 +123,8 @@ class UsersFieldsTests(PanelFixtures, TestCase):
         self.assertIsNone(rows[client.pk]['last_login'])
         analyst_rows = self.read_as(self.analyst, '/api/admin/users/').data
         self.assertTrue(analyst_rows)
-        self.assertTrue(all(set(row) == {'id', 'service_request_id', 'service_status', 'sample_code', 'status_since', 'step_back'}
+        self.assertTrue(all(set(row) == {'id', 'service_request_id', 'service_status', 'sample_code', 'status_since', 'step_back',
+                                 'received_at', 'received_by'}
                             for row in analyst_rows))
 
 
@@ -174,7 +169,9 @@ class AdminActivityTests(PanelFixtures, TestCase):
         self.assertEqual(event['actor'], {'id': self.reception.pk, 'name': 'Rosa Rec', 'email': '',
                                           'role': 'RECEPCION'})
         self.assertEqual(event['subject'], {'id': self.client_user.pk, 'name': 'Juan Soto',
-                                            'email': 'juan.soto@example.com', 'sample_code': 'GX-0042'})
+                                            'email': 'juan.soto@example.com'})
+        # Identity and Sample ID never travel together to the admin: the lab alone sees the code.
+        self.assertNotIn('GX-0042', str(response.data))
         self.assertEqual(response.data['events'][2]['action'], 'WAITING_SAMPLE')
         self.assertIsNone(response.data['next_before'])
         self.assertIn('no-store', response['Cache-Control'])
@@ -201,6 +198,27 @@ class AdminActivityTests(PanelFixtures, TestCase):
         second = self.read_as(self.admin, ACTIVITY + '?' + urlencode({'before': first['next_before']})).data
         self.assertEqual(len(second['events']), 5)
         self.assertIsNone(second['next_before'])
+
+    def test_activity_range_counts_from_midnight_in_chile(self):
+        desk = ZoneInfo('America/Santiago')
+        midnight = timezone.localtime(timezone=desk).replace(hour=0, minute=0, second=0, microsecond=0)
+        self.reception_log(midnight + timedelta(minutes=1))   # today
+        self.genetic(midnight - timedelta(minutes=1))          # yesterday, inside the week
+        self.status_log(midnight - timedelta(days=10))         # older than a week
+        kinds = lambda span: [e['kind'] for e in self.read_as(self.admin, f'{ACTIVITY}?range={span}').data['events']]
+        self.assertEqual(kinds('today'), ['reception'])
+        self.assertEqual(kinds('week'), ['reception', 'genetic'])
+        self.assertEqual(kinds('all'), ['reception', 'genetic', 'status'])
+        self.assertEqual(len(self.read_as(self.admin, ACTIVITY).data['events']), 3)  # no range: everything
+        self.assertEqual(self.read_as(self.admin, ACTIVITY + '?range=mes').status_code, 400)
+
+    def test_activity_shows_an_anonymized_account_as_deleted(self):
+        self.client_user.username, self.client_user.email = 'eliminado-0a1b2c3d4e5f', ''
+        self.client_user.first_name = self.client_user.last_name = ''
+        self.client_user.is_active = False
+        self.client_user.save()
+        self.reception_log(self.now)
+        self.assertEqual(self.read_as(self.admin, ACTIVITY).data['events'][0]['subject']['name'], 'Cuenta eliminada')
 
     def test_activity_rejects_bad_cursor(self):
         response = self.read_as(self.admin, ACTIVITY + '?before=ayer')

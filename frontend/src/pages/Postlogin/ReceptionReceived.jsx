@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { API_ENDPOINTS, apiRequest } from '../../config/api';
-import { RECEPTION_ROLE_LABEL, RECEPTION_SECTIONS } from '../../config/adminNav';
+import { DATE_RANGES, RECEPTION_ROLE_LABEL, RECEPTION_SECTIONS } from '../../config/adminNav';
+import { ReceivedRowsLoading } from '../Admin/StaffLoading';
 import AdminShell from '../Admin/AdminShell';
 import { STAGE_NAMES, formatWhen } from '../Admin/activityText';
 
-const RANGES = [['today', 'Hoy'], ['week', 'Esta semana'], ['all', 'Todo']];
 const EMPTY_TEXT = {
   today: 'Hoy aún no se ha recibido ninguna muestra.',
   week: 'Esta semana aún no se ha recibido ninguna muestra.',
@@ -59,11 +59,9 @@ const ReceptionReceived = () => {
       sections={RECEPTION_SECTIONS}
       section="reception_received"
       role={RECEPTION_ROLE_LABEL}
-      lede="Las muestras que recibió el equipo de recepción y en qué etapa van ahora."
-      note="Recepción. Solo se muestran Sample ID: ningún dato personal del cliente."
     >
       <ul className="adm-tabs" aria-label="Periodo">
-        {RANGES.map(([code, label]) => (
+        {DATE_RANGES.map(([code, label]) => (
           <li key={code}>
             <button type="button" className="adm-tab" aria-pressed={range === code} onClick={() => setRange(code)}><span>{label}</span></button>
           </li>
@@ -88,12 +86,7 @@ const ReceptionReceived = () => {
             </span>
           )}
         </div>
-        {status === 'loading' && (
-          <div className="adm-more" role="status" aria-busy="true">
-            <span className="pgx-sr">Cargando recepciones…</span>
-            <span className="pgx-skel" style={{ '--w': '60%' }} aria-hidden="true" />
-          </div>
-        )}
+        {status === 'loading' && <ReceivedRowsLoading />}
         {status === 'error' && (
           <div className="pgx-status adm-more">
             <p role="alert">No se pudo cargar la lista de recepciones.</p>

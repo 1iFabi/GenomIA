@@ -1,20 +1,24 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { API_ENDPOINTS, apiRequest } from '../../config/api';
+import { ACTIVITY_KINDS, DATE_RANGES } from '../../config/adminNav';
 import AdminShell from './AdminShell';
+import { ActivityRowsLoading } from './StaffLoading';
 import { describeEvent, formatWhen, outcomeText } from './activityText';
 
-const KINDS = [['', 'Todo'], ['genetic', 'Resultados'], ['reception', 'Recepción'], ['status', 'Estados']];
 const ROLE_LABEL = { CLIENTE: 'Cliente', ANALISTA: 'Analista', RECEPCION: 'Recepción', ADMIN: 'Administrador' };
 const PAUSE_MS = 300;
 
-const urlFor = ({ kind, q, before }) => {
-  const params = new URLSearchParams();
+// The end of a period offers the next wider one; 'all' has nothing wider.
+const WIDER = { today: ['week', 'Eso es todo lo de hoy.', 'Ver esta semana'], week: ['all', 'Eso es todo lo de esta semana.', 'Ver todo'] };
+const NOTHING = { today: 'Hoy aún no hay actividad.', week: 'No hubo actividad esta semana.', all: 'Aún no hay actividad registrada.' };
+
+const urlFor = ({ range, kind, q, before }) => {
+  const params = new URLSearchParams({ range });
   if (kind) params.set('kind', kind);
   if (q) params.set('q', q);
   if (before) params.set('before', before); // URLSearchParams encodes the '+' of the offset
-  const query = params.toString();
-  return query ? `${API_ENDPOINTS.ADMIN_ACTIVITY}?${query}` : API_ENDPOINTS.ADMIN_ACTIVITY;
+  return `${API_ENDPOINTS.ADMIN_ACTIVITY}?${params}`;
 };
 
 const Person = ({ label, person }) => (
@@ -22,11 +26,11 @@ const Person = ({ label, person }) => (
     <div><dt>{label}</dt><dd>{person.name}</dd></div>
     {person.email && <div><dt>Email</dt><dd>{person.email}</dd></div>}
     {person.role && <div><dt>Rol</dt><dd>{ROLE_LABEL[person.role] ?? person.role}</dd></div>}
-    {person.sample_code && <div><dt>Sample ID</dt><dd>{person.sample_code}</dd></div>}
   </dl>
 );
 
 const AdminActivity = () => {
+  const [range, setRange] = useState('today');
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
@@ -43,7 +47,7 @@ const AdminActivity = () => {
   const load = useCallback(async (before) => {
     const ticket = ++latest.current;
     setState((s) => (before ? { ...s, more: true } : { status: 'loading', events: [], next: null, more: false }));
-    const resp = await apiRequest(urlFor({ kind, q, before }), { method: 'GET' });
+    const resp = await apiRequest(urlFor({ range, kind, q, before }), { method: 'GET' });
     if (ticket !== latest.current) return; // a newer filter already asked
     if (!resp.ok) {
       setState((s) => (before ? { ...s, more: false } : { status: 'error', events: [], next: null, more: false }));
@@ -55,16 +59,17 @@ const AdminActivity = () => {
       next: resp.data.next_before,
       more: false,
     }));
-  }, [kind, q]);
+  }, [range, kind, q]);
 
   useEffect(() => { load(); }, [load]);
 
   const { status, events, next, more } = state;
+  const wider = WIDER[range];
 
   return (
-    <AdminShell section="admin_activity" lede="Quién tocó qué datos: lecturas de resultados, búsquedas de recepción y cambios de estado.">
+    <AdminShell section="admin_activity">
       <ul className="adm-tabs" aria-label="Filtrar por tipo">
-        {KINDS.map(([code, label]) => (
+        {ACTIVITY_KINDS.map(([code, label]) => (
           <li key={code || 'all'}>
             <button type="button" className="adm-tab" aria-pressed={kind === code} onClick={() => setKind(code)}><span>{label}</span></button>
           </li>
@@ -82,13 +87,13 @@ const AdminActivity = () => {
               </button>
             )}
           </label>
-        </div>
-        {status === 'loading' && (
-          <div className="adm-more" role="status" aria-busy="true">
-            <span className="pgx-sr">Cargando actividad…</span>
-            <span className="pgx-skel" style={{ '--w': '60%' }} aria-hidden="true" />
+          <div className="adm-period" role="group" aria-label="Periodo">
+            {DATE_RANGES.map(([code, label]) => (
+              <button key={code} type="button" className="adm-period__opt" aria-pressed={range === code} onClick={() => setRange(code)}>{label}</button>
+            ))}
           </div>
-        )}
+        </div>
+        {status === 'loading' && <ActivityRowsLoading />}
         {status === 'error' && (
           <div className="pgx-status adm-more">
             <p role="alert">No se pudo cargar la actividad.</p>
@@ -142,13 +147,19 @@ const AdminActivity = () => {
                   </Fragment>
                 );
               })}
-              {!events.length && <tr className="pgx-none"><td colSpan={4}>{q || kind ? 'Ningún evento coincide.' : 'Aún no hay actividad registrada.'}</td></tr>}
+              {!events.length && <tr className="pgx-none"><td colSpan={4}>{q || kind ? 'Ningún evento coincide.' : NOTHING[range]}</td></tr>}
             </tbody>
           </table>
         )}
         {status === 'ready' && next && (
           <div className="adm-more">
             <button type="button" className="pgx-retry" disabled={more} onClick={() => load(next)}>{more ? 'Cargando…' : 'Cargar más'}</button>
+          </div>
+        )}
+        {status === 'ready' && !next && wider && (
+          <div className="adm-more adm-more--end">
+            {events.length > 0 && <p className="adm-muted">{wider[1]}</p>}
+            <button type="button" className="pgx-retry" onClick={() => setRange(wider[0])}>{wider[2]}</button>
           </div>
         )}
       </div>

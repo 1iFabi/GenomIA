@@ -76,7 +76,7 @@
 }
 
 .adm-figures {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .adm-figure,
@@ -135,6 +135,12 @@
   font-weight: 600;
 }
 
+/* a count still loading: the number's own size, not the label's */
+.adm-tab b .pgx-skel {
+  order: 0;
+  font-size: inherit;
+}
+
 .adm-figure dd,
 .adm-tab b {
   margin: 0;
@@ -177,41 +183,6 @@
 .adm-muted {
   color: var(--soft);
   font-size: 0.8125rem;
-}
-
-.adm-staff {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.adm-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2.25rem;
-  padding: 0.25rem 0.875rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--sheet);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.875rem;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.adm-chip[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--sheet);
-}
-
-.adm-chip b {
-  font-variant-numeric: tabular-nums;
 }
 
 .adm-feed {
@@ -336,6 +307,60 @@
   padding: 1rem;
 }
 
+/* The end of a period: what was read, and the next wider period one click away. */
+.adm-more--end {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.adm-more--end p {
+  margin: 0;
+}
+
+/* Period of a list, in the table bar beside the search: one joined control, the chosen span in ink.
+   Same height as the search field, so the bar reads as one row. */
+.adm-period {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 0.75rem;
+  background: var(--paper);
+}
+
+.adm-period__opt {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.375rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: calc(0.75rem - 3px);
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.adm-period__opt:hover {
+  color: var(--ink);
+}
+
+.adm-period__opt[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+.adm-period__opt:focus-visible {
+  outline: 2px solid var(--rung);
+  outline-offset: 2px;
+}
+
 .adm .pgx-row__name {
   overflow-wrap: anywhere;
 }
@@ -347,8 +372,19 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .adm-period {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .adm-period__opt {
+    flex: 1;
+    justify-content: center;
+  }
+
   /* an odd last tile fills the row instead of leaving a hole */
-  .adm-tabs li:last-child:nth-child(odd) {
+  .adm-tabs li:last-child:nth-child(odd),
+  .adm-figure:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 

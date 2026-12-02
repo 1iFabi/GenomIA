@@ -135,4 +135,11 @@ describe('AdminUsers', () => {
     await flush();
     expect(rows(view)).toHaveLength(5);
   });
+
+  it('keeps the tabs and table in place while the list loads', async () => {
+    apiRequest.mockImplementation(() => new Promise(() => {}));
+    const view = await mountPage(<AdminUsers />);
+    expect(view.querySelectorAll('.adm-tabs li')).toHaveLength(5);
+    expect(view.querySelectorAll('[aria-busy="true"] .pgx-row--ghost')).toHaveLength(6);
+  });
 });

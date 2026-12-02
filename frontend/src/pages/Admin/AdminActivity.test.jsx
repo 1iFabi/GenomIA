@@ -14,7 +14,7 @@ const CURSOR = '2026-11-20T10:00:00+00:00';
 const event = (n, extra = {}) => ({
   id: `reception:${n}`, kind: 'reception', at: '2026-11-26T14:00:00-03:00', action: 'verify_rut', outcome: 'no_match',
   actor: { id: 4, name: 'Rosa Rec', email: 'rosa@genomia.dev', role: 'RECEPCION' },
-  subject: { id: 9, name: 'Juan Soto', email: 'juan@gmail.com', sample_code: 'GX-0042' },
+  subject: { id: 9, name: 'Juan Soto', email: 'juan@gmail.com' },
   ...extra,
 });
 let pages;
@@ -45,7 +45,7 @@ describe('AdminActivity', () => {
     await act(async () => rows(view)[0].querySelector('.pgx-row__name').click());
     const detail = view.querySelector('.pgx-row-detail').textContent;
     expect(detail).toContain('No coincide');
-    expect(detail).toContain('GX-0042');
+    expect(detail).not.toContain('Sample ID');
     expect(detail).toContain('juan@gmail.com');
   });
 
@@ -85,9 +85,41 @@ describe('AdminActivity', () => {
     expect(more()).toBeUndefined();
   });
 
-  it('says so when there is no activity', async () => {
+  it('opens on today and asks again when another period is chosen', async () => {
+    const view = await mountPage(<AdminActivity />, '/dashboard/admin/actividad');
+    await flush();
+    expect(params(activityCalls()[0]).get('range')).toBe('today');
+    const period = (label) => [...view.querySelectorAll('.adm-period button')].find((b) => b.textContent === label);
+    expect(period('Hoy').getAttribute('aria-pressed')).toBe('true');
+    await act(async () => period('Esta semana').click());
+    await flush();
+    expect(params(activityCalls().at(-1)).get('range')).toBe('week');
+    expect(period('Esta semana').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('at the end of today offers the week, and of the week offers everything', async () => {
+    pages[0] = { events: [event(1)], next_before: null };
+    const view = await mountPage(<AdminActivity />, '/dashboard/admin/actividad');
+    await flush();
+    expect(view.textContent).toContain('Eso es todo lo de hoy.');
+    const widen = (label) => [...view.querySelectorAll('.adm-more button')].find((b) => b.textContent === label);
+    await act(async () => widen('Ver esta semana').click());
+    await flush();
+    expect(params(activityCalls().at(-1)).get('range')).toBe('week');
+    expect(view.textContent).toContain('Eso es todo lo de esta semana.');
+    await act(async () => widen('Ver todo').click());
+    await flush();
+    expect(params(activityCalls().at(-1)).get('range')).toBe('all');
+    expect(view.querySelector('.adm-more')).toBeNull();
+  });
+
+  it('says so when there is no activity in the period', async () => {
     pages[0] = { events: [], next_before: null };
     const view = await mountPage(<AdminActivity />, '/dashboard/admin/actividad');
+    await flush();
+    expect(view.textContent).toContain('Hoy aún no hay actividad.');
+    const all = [...view.querySelectorAll('.adm-period button')].find((b) => b.textContent === 'Todo');
+    await act(async () => all.click());
     await flush();
     expect(view.textContent).toContain('Aún no hay actividad registrada');
   });
@@ -95,7 +127,7 @@ describe('AdminActivity', () => {
   it('shows a deleted account and a look-up with nobody found', async () => {
     pages[0] = { events: [event(1, { subject: null, action: 'search', outcome: '0 result(s)' }),
       event(2, { kind: 'genetic', action: 'results', actor: { id: 7, name: 'Cuenta eliminada', email: null, role: null },
-        subject: { id: 7, name: 'Cuenta eliminada', email: null, sample_code: null } })], next_before: null };
+        subject: { id: 7, name: 'Cuenta eliminada', email: null } })], next_before: null };
     const view = await mountPage(<AdminActivity />, '/dashboard/admin/actividad');
     await flush();
     expect(rows(view)[0].textContent).toContain('Sin resultado');

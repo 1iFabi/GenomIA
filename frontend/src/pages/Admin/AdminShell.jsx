@@ -11,15 +11,15 @@ import './Admin.css';
 /**
  * One staff page laid out like a result module: the module bar with the role's sections, the
  * section's title, its sheets and the small closing note. Colours come from the section (adminNav).
- * Defaults are the admin's; reception passes its own sections, role label and note.
+ * Defaults are the admin's; reception passes its own sections and role label. Lede and note come from the section.
  */
 const AdminShell = ({
-  section, lede, children, sections = ADMIN_SECTIONS, role = ADMIN_ROLE_LABEL,
-  note = 'Panel de administración. Los accesos a datos personales quedan registrados.',
+  section, children, sections = ADMIN_SECTIONS, role = ADMIN_ROLE_LABEL,
 }) => {
   const { user } = useSession();
   const navigate = useNavigate();
   const page = sections.find((s) => s.key === section) ?? sections[0];
+  const { lede, note = 'Panel de administración. Los accesos a datos personales quedan registrados.' } = page;
 
   const handleLogout = async () => {
     await clearToken();

@@ -1,7 +1,8 @@
 """Read-only API for the admin panel: overview counts and the activity trail.
 
 Admin only. Names and emails are shown to the admin by product decision; RUT, phone, IP, what reception
-typed and genetic results never leave the server (Ley 21.719).
+typed, Sample IDs and genetic results never leave the server (Ley 21.719). The Sample ID is left out so no
+screen joins a person to their sample: the lab sees the code without the name, the admin the name without it.
 """
 from django.contrib.auth.models import User
 from django.db.models import Q
@@ -12,17 +13,16 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from participants.models import Participant
 from reception.models import ReceptionAccessLog
-from services.models import Purchase, ServiceStatusLog
+from reception.views import RECEIVED_RANGES, range_start
+from services.models import ServiceStatusLog
 from services.status import get_service_projections
 
 from .authentication import JWTAuthentication
-from .models import AppUser, GeneticDataAccessLog, Role
+from .models import ANONYMIZED_USERNAME_PREFIX, AppUser, GeneticDataAccessLog, Role
 from .roles import is_admin
 
 STAGES = ('WAITING_SAMPLE', 'SAMPLE_RECEIVED', 'PROCESSING', 'COMPLETED')
-STAFF = (Role.Code.ADMIN, Role.Code.ANALISTA, Role.Code.RECEPCION)
 
 
 class AdminOnlyView(APIView):
@@ -46,7 +46,7 @@ def _active_client_ids():
 
 
 class AdminOverviewAPIView(AdminOnlyView):
-    """Headline counts, services per stage (with the oldest one still waiting) and staff per role."""
+    """Headline counts and services per stage, with how long the oldest one has been waiting."""
 
     def get(self, request):
         if self.forbidden:
@@ -64,19 +64,12 @@ class AdminOverviewAPIView(AdminOnlyView):
                 "count": len(here),
                 "oldest_days": None if code == 'COMPLETED' or oldest is None else (now - oldest).days,
             })
-        staff = dict.fromkeys(STAFF, 0)
-        for code in AppUser.objects.filter(role__code__in=STAFF, django_user__is_active=True).values_list(
-                'role__code', flat=True):
-            staff[code] += 1
         completed = stages[-1]["count"]
         return self.fresh({
             "clients": len(client_ids),
-            "purchases_pending": Purchase.objects.filter(
-                status__code='PENDING', owner__django_user_id__in=client_ids).count(),
             "services_open": len(services) - completed,
             "services_completed": completed,
             "stages": stages,
-            "staff": staff,
             "generated_at": now.isoformat(),
         })
 
@@ -99,23 +92,22 @@ def _people(user_ids):
     users = {u['id']: u for u in User.objects.filter(id__in=ids).values(
         'id', 'username', 'email', 'first_name', 'last_name')}
     roles = dict(AppUser.objects.filter(django_user_id__in=ids).values_list('django_user_id', 'role__code'))
-    codes = dict(Participant.objects.filter(user_id__in=ids).values_list('user_id', 'participant_code'))
     people = {}
     for pk in ids:
         user = users.get(pk)
-        if user is None:
-            people[pk] = {"id": pk, "name": DELETED, "email": None, "role": None, "sample_code": None}
+        if user is None or user['username'].startswith(ANONYMIZED_USERNAME_PREFIX):
+            people[pk] = {"id": pk, "name": DELETED, "email": None, "role": None}
             continue
         name = f"{user['first_name']} {user['last_name']}".strip() or user['username']
-        people[pk] = {"id": pk, "name": name, "email": user['email'], "role": roles.get(pk),
-                      "sample_code": codes.get(pk)}
+        people[pk] = {"id": pk, "name": name, "email": user['email'], "role": roles.get(pk)}
     return people
 
 
 class AdminActivityAPIView(AdminOnlyView):
     """Who touched which data: genetic result reads, reception look-ups and service status changes, newest first.
 
-    Never returns IP, the text reception typed, RUT or results.
+    Never returns IP, the text reception typed, RUT, Sample IDs or results.
+    ?range=today|week|all (all by default) counts days on the reception desk's clock (Chile).
     shortcut: the cursor is a timestamp, so events sharing the exact boundary instant can be skipped;
     move to a (time, id) cursor if that ever matters.
     """
@@ -126,6 +118,10 @@ class AdminActivityAPIView(AdminOnlyView):
         kind = request.query_params.get('kind') or None
         if kind is not None and kind not in KINDS:
             return Response({"error": "Tipo de evento inválido."}, status=status.HTTP_400_BAD_REQUEST)
+        span = request.query_params.get('range') or 'all'
+        if span not in RECEIVED_RANGES:
+            return Response({"error": "Rango de fechas inválido."}, status=status.HTTP_400_BAD_REQUEST)
+        since = range_start(span)
         before = None
         if request.query_params.get('before'):
             before = parse_datetime(request.query_params['before'])
@@ -137,6 +133,8 @@ class AdminActivityAPIView(AdminOnlyView):
         rows = []  # (at, kind, pk, actor_id, subject_id, action, outcome)
         if kind in (None, 'genetic'):
             logs = GeneticDataAccessLog.objects.all()
+            if since:
+                logs = logs.filter(created_at__gte=since)
             if before:
                 logs = logs.filter(created_at__lt=before)
             if ids is not None:
@@ -146,6 +144,8 @@ class AdminActivityAPIView(AdminOnlyView):
                          'created_at', 'pk', 'actor_user_id', 'subject_user_id', 'resource', 'outcome')[:PAGE]]
         if kind in (None, 'reception'):
             logs = ReceptionAccessLog.objects.all()
+            if since:
+                logs = logs.filter(created_at__gte=since)
             if before:
                 logs = logs.filter(created_at__lt=before)
             if ids is not None:
@@ -155,6 +155,8 @@ class AdminActivityAPIView(AdminOnlyView):
                          'created_at', 'pk', 'actor__django_user_id', 'target_user_id', 'action', 'outcome')[:PAGE]]
         if kind in (None, 'status'):
             logs = ServiceStatusLog.objects.all()
+            if since:
+                logs = logs.filter(changed_at__gte=since)
             if before:
                 logs = logs.filter(changed_at__lt=before)
             if ids is not None:
@@ -170,8 +172,7 @@ class AdminActivityAPIView(AdminOnlyView):
         people = _people([row[3] for row in rows] + [row[4] for row in rows])
         events = []
         for at, event_kind, pk, actor_id, subject_id, action, outcome in rows:
-            actor = dict(people[actor_id])
-            actor.pop('sample_code')
+            actor = people[actor_id]
             subject = None
             if subject_id is not None:
                 subject = dict(people[subject_id])

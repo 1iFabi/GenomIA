@@ -11,7 +11,7 @@ from django.utils import timezone
 from accounts.csrf import csrf_token_for
 from accounts.jwt_utils import encode_jwt
 from accounts.models import AppUser, Role
-from accounts.roles import grant_admin_role, grant_reception_role
+from accounts.roles import grant_admin_role, grant_analyst_role, grant_reception_role
 from participants.models import Participant
 from profiles.models import Profile
 from reception.models import ReceptionAccessLog
@@ -523,3 +523,35 @@ class ReceptionReceivedTests(ReceptionFlowFixtures):
         self.assertEqual(search()['last_received'], {
             'at': ReceptionAccessLog.objects.get(pk=log.pk).created_at, 'received_by': 'Raúl Recepción',
         })
+
+
+class AnalystQueueReceptionTests(ReceptionFlowFixtures):
+    """The lab queue tells the analyst when reception took this exact sample, and who."""
+
+    def queue_row(self):
+        analyst, created = User.objects.get_or_create(username='queue-analyst')
+        if created:
+            grant_analyst_role(analyst)
+        self.as_actor(analyst)
+        rows = self.client.get('/api/admin/users/').data
+        self.assertEqual(len(rows), 1)
+        return rows[0]
+
+    def test_marks_the_row_once_reception_finished_this_sample(self):
+        service = domain.ServiceRequest.objects.get(purchase__owner=self.owner.app_user)
+        domain.Sample.objects.create(
+            service_request=service, participant_id=service.participant_id, sample_code='GX-DONE0001',
+            sample_type='saliva', collected_at=timezone.now(), created_at=timezone.now(),
+        )
+        actor = self.receptionist.app_user
+        ReceptionAccessLog.objects.create(actor=actor, action='complete', query='GX-OTHER999',
+                                          target_user=self.owner, outcome='completed')
+        row = self.queue_row()
+        self.assertIsNone(row['received_at'])  # another code of theirs does not count
+        self.assertIsNone(row['received_by'])
+
+        log = ReceptionAccessLog.objects.create(actor=actor, action='complete', query='gx-done0001',
+                                                target_user=self.owner, outcome='completed')
+        row = self.queue_row()
+        self.assertEqual(row['received_at'], log.created_at.isoformat())
+        self.assertEqual(row['received_by'], 'Raúl Recepción')

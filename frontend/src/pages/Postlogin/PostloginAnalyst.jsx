@@ -1,13 +1,13 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronsUpDown, FlaskConical, RefreshCw, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronsUpDown, RefreshCw, Search, X } from 'lucide-react';
 import { apiRequest, API_ENDPOINTS, clearToken } from '../../config/api';
-import AccountMenu from '../../components/AccountMenu/AccountMenu';
 import ModuleTitle from '../../components/ModuleTitle/ModuleTitle';
 import { useAdminStats } from '../../hooks/useAdminStats';
 import '../../components/ResultsBar/ResultsBar.css';
 import '../Farmacogenetica/Farmacogenetica.css';
 import './PostloginAnalyst.css';
+import { AnalystBar } from './AnalystLoading';
 
 // The lab's four steps, in order; the analyst moves a sample one step forward at a time.
 const STAGES = [
@@ -18,7 +18,6 @@ const STAGES = [
   { code: 'COMPLETED', label: 'Completado' },
 ];
 const stageAt = (code) => STAGES.findIndex((s) => s.code === code);
-const BAR = { ink: '#0f2341', tint: '#e3ecfa', rung: '#4f8fd6' };
 
 const daysSince = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
 const sinceLabel = (iso) => {
@@ -147,16 +146,7 @@ const PostloginAnalyst = ({ user }) => {
 
   return (
     <div className="analyst">
-      <div className="rbar-space" aria-hidden="true" />
-      <header className="rbar" style={{ '--ink': BAR.ink, '--tint': BAR.tint, '--rung': BAR.rung }}>
-        <span className="rbar__back an-badge" aria-hidden="true"><FlaskConical size={22} strokeWidth={2.25} /></span>
-        <nav className="rbar__strand" aria-label="Panel">
-          <span className="rbar__mod an-here" data-shown="" style={{ '--dot': BAR.rung }}>
-            <span className="rbar__name"><span className="rbar__label">Panel de laboratorio</span></span>
-          </span>
-        </nav>
-        <AccountMenu user={user} onLogout={handleLogout} role="Analista GenomIA" />
-      </header>
+      <AnalystBar user={user} onLogout={handleLogout} />
 
       <main className="pgx">
         <header className="pgx-hero">
@@ -226,8 +216,8 @@ const PostloginAnalyst = ({ user }) => {
                 // without a registered sample there is nothing to receive (the backend refuses it too)
                 const noSample = !row.sample_code;
                 const next = noSample && row.service_status === 'WAITING_SAMPLE' ? undefined : STAGES[at]?.next;
-                // one step back, except from Completado: the client already sees results (admin decision)
-                const back = at === 1 || at === 2 ? STAGES[at - 1] : null;
+                // only an analysis goes back (to rerun it): a received tube is in the lab, and Completado is an admin decision
+                const back = at === 2 ? STAGES[1] : null;
                 const isOpen = open === row.service_request_id;
                 const late = next && daysSince(row.status_since) >= 7;
                 return (
@@ -241,6 +231,9 @@ const PostloginAnalyst = ({ user }) => {
                         <span className="pgx-row__use">
                           {noSample && !next ? 'Pagado, pero recepción no registró la muestra' : `Solicitud ${String(row.service_request_id).slice(0, 8)}`}
                           {row.step_back && <b className="an-flag"> · ↩ Retrocedida</b>}
+                          {at === 0 && row.received_at && (
+                            <span className="an-received"> · Recibida en recepción {when(row.received_at)} · {row.received_by}</span>
+                          )}
                         </span>
                       </td>
                       <td><StageTrack code={row.service_status} /></td>
@@ -254,10 +247,9 @@ const PostloginAnalyst = ({ user }) => {
                             <p>
                               {next ? <>Pasar <b>{row.sample_code || 'este servicio'}</b> de «{STAGES[at].label}» a «{STAGES[at + 1].label}».</>
                                 : at === STAGES.length - 1 ? <><b>{row.sample_code}</b> está completado: el cliente ya ve sus resultados y no se puede mover.</>
-                                  : back ? <><b>{row.sample_code || 'Este servicio'}</b> no tiene muestra registrada en recepción; solo puede volver atrás.</>
-                                    : <><b>{row.sample_code || 'Este servicio'}</b> no tiene muestra registrada en recepción: no se puede mover.</>}
+                                  : <><b>{row.sample_code || 'Este servicio'}</b> no tiene muestra registrada en recepción: no se puede mover.</>}
                               {next && STAGES[at + 1].code === 'COMPLETED' && ' El cliente verá sus resultados y ya no se podrá retroceder.'}
-                              {back && ' Si te equivocaste, puedes volver un paso: queda registrado quién y cuándo.'}
+                              {back && ' Si hay que repetir el análisis, puedes volver a «Muestra recibida»: queda registrado quién y cuándo.'}
                             </p>
                             {(next || back) && <div className="an-actions">
                               {next && (

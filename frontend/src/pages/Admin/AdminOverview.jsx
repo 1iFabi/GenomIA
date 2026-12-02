@@ -1,29 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { API_ENDPOINTS, apiRequest } from '../../config/api';
+import { OVERVIEW_FIGURES } from '../../config/adminNav';
 import AdminShell from './AdminShell';
+import { OverviewLoading } from './StaffLoading';
 import { STAGE_NAMES, describeEvent, formatWhen } from './activityText';
 
-const FIGURES = [
-  ['clients', 'Clientes'],
-  ['purchases_pending', 'Compras sin pagar'],
-  ['services_open', 'Servicios en curso'],
-  ['services_completed', 'Informes listos'],
-];
-const STAFF = [['ADMIN', 'Administradores'], ['ANALISTA', 'Analistas'], ['RECEPCION', 'Recepción']];
 const LATEST = 5;
-
-const Skel = ({ width }) => <span className="pgx-skel" style={{ '--w': width }} />;
-
-const Loading = () => (
-  <section role="status" aria-live="polite" aria-busy="true">
-    <span className="pgx-sr">Cargando el resumen…</span>
-    <dl className="adm-figures" aria-hidden="true">
-      {FIGURES.map(([key, label]) => <div key={key} className="adm-figure"><dt>{label}</dt><dd><Skel width="3rem" /></dd></div>)}
-    </dl>
-    <div className="adm-sheet" aria-hidden="true"><Skel width="40%" /><Skel width="90%" /><Skel width="70%" /></div>
-  </section>
-);
 
 const days = (n) => (n === 0 ? 'de hoy' : n === 1 ? 'hace 1 día' : `hace ${n} días`);
 
@@ -49,8 +32,8 @@ const AdminOverview = () => {
   const busiest = data ? Math.max(1, ...data.stages.map((s) => s.count)) : 1;
 
   return (
-    <AdminShell section="admin_overview" lede="El estado del servicio, el personal y lo último que pasó con los datos.">
-      {status === 'loading' && <Loading />}
+    <AdminShell section="admin_overview">
+      {status === 'loading' && <OverviewLoading />}
       {status === 'error' && (
         <div className="pgx-status">
           <p role="alert">No se pudo cargar el resumen.</p>
@@ -60,7 +43,7 @@ const AdminOverview = () => {
       {status === 'ready' && (
         <>
           <dl className="adm-figures">
-            {FIGURES.map(([key, label]) => (
+            {OVERVIEW_FIGURES.map(([key, label]) => (
               <div key={key} className="adm-figure"><dt>{label}</dt><dd>{data[key].toLocaleString('es-CL')}</dd></div>
             ))}
           </dl>
@@ -77,20 +60,6 @@ const AdminOverview = () => {
                 </li>
               ))}
             </ol>
-          </section>
-
-          <section className="adm-sheet" aria-labelledby="adm-staff">
-            <div className="adm-sheet__head">
-              <h2 id="adm-staff">Personal</h2>
-              <Link to="/dashboard/admin/usuarios">Gestionar roles</Link>
-            </div>
-            <ul className="adm-staff">
-              {STAFF.map(([code, label]) => (
-                <li key={code}>
-                  <Link className="adm-chip" to={`/dashboard/admin/usuarios?rol=${code}`}>{label} <b>{data.staff[code] ?? 0}</b></Link>
-                </li>
-              ))}
-            </ul>
           </section>
 
           <section className="adm-sheet" aria-labelledby="adm-latest">

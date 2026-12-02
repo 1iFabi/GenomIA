@@ -303,3 +303,9 @@
 @container (max-width: 40rem) {
   .an-history__list li { grid-template-columns: 1fr; gap: 0.125rem; padding: 0.5rem 0; }
 }
+
+/* reception finished this sample: it is on its way to the lab */
+.an-received {
+  color: #2f6b3a;
+  font-weight: 600;
+}

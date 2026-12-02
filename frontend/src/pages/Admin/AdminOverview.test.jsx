@@ -11,20 +11,19 @@ vi.mock('../../hooks/useSession', () => ({ useSession: () => ({ user: { first_na
 vi.mock('../../components/ResultsBar/ResultsBar', () => ({ default: () => <nav aria-label="Secciones" /> }));
 
 const overview = {
-  clients: 12, purchases_pending: 2, services_open: 5, services_completed: 7,
+  clients: 12, services_open: 5, services_completed: 7,
   stages: [
     { code: 'WAITING_SAMPLE', count: 2, oldest_days: 3 },
     { code: 'SAMPLE_RECEIVED', count: 0, oldest_days: null },
     { code: 'PROCESSING', count: 3, oldest_days: 9 },
     { code: 'COMPLETED', count: 7, oldest_days: null },
   ],
-  staff: { ADMIN: 1, ANALISTA: 2, RECEPCION: 1 },
   generated_at: '2026-11-26T15:00:00-03:00',
 };
 const event = (n) => ({
   id: `status:${n}`, kind: 'status', at: '2026-11-26T14:00:00-03:00', action: 'PROCESSING', outcome: null,
   actor: { id: 3, name: `Analista ${n}`, email: 'a@x.cl', role: 'ANALISTA' },
-  subject: { id: 9, name: 'Juan Soto', email: 'juan@x.cl', sample_code: 'GX-1' },
+  subject: { id: 9, name: 'Juan Soto', email: 'juan@x.cl' },
 });
 const respond = ({ failOverview = false } = {}) => apiRequest.mockImplementation(async (url) => {
   if (url === API_ENDPOINTS.ADMIN_OVERVIEW) return failOverview ? { ok: false, data: { error: 'x' } } : { ok: true, data: overview };
@@ -37,12 +36,14 @@ beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); apiRequest.m
 afterEach(async () => { await unmountPage(); vi.unstubAllGlobals(); });
 
 describe('AdminOverview', () => {
-  it('shows the four figures', async () => {
+  it('shows the three figures and no staff section', async () => {
     respond();
     const view = await mountPage(<AdminOverview />);
     await flush();
     const figures = [...view.querySelectorAll('.adm-figure')].map((f) => [f.querySelector('dt').textContent, f.querySelector('dd').textContent]);
-    expect(figures).toEqual([['Clientes', '12'], ['Compras sin pagar', '2'], ['Servicios en curso', '5'], ['Informes listos', '7']]);
+    expect(figures).toEqual([['Clientes', '12'], ['Servicios en curso', '5'], ['Informes listos', '7']]);
+    expect(text(view)).not.toContain('Compras sin pagar');
+    expect(text(view)).not.toContain('Personal');
   });
 
   it('shows the stages in order with the oldest waiting time', async () => {
@@ -63,15 +64,6 @@ describe('AdminOverview', () => {
     expect(view.querySelectorAll('.adm-stage')[0].textContent).toContain('El más antiguo, de hoy');
   });
 
-  it('links staff counts to the filtered user list', async () => {
-    respond();
-    const view = await mountPage(<AdminOverview />);
-    await flush();
-    const analysts = [...view.querySelectorAll('.adm-staff a')].find((a) => a.textContent.includes('Analistas'));
-    expect(analysts.getAttribute('href')).toBe('/dashboard/admin/usuarios?rol=ANALISTA');
-    expect(analysts.textContent).toContain('2');
-  });
-
   it('lists the five latest events and links to the whole activity', async () => {
     respond();
     const view = await mountPage(<AdminOverview />);
@@ -89,7 +81,7 @@ describe('AdminOverview', () => {
     respond();
     await act(async () => [...view.querySelectorAll('button')].find((b) => b.textContent === 'Reintentar').click());
     await flush();
-    expect(view.querySelectorAll('.adm-figure')).toHaveLength(4);
+    expect(view.querySelectorAll('.adm-figure')).toHaveLength(3);
   });
 
   it('shows the skeleton while it loads', async () => {

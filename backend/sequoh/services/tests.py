@@ -961,23 +961,23 @@ class AdvanceServiceStatusTests(ServiceFlowTestCase):
         self.assertEqual(self.counts(), before)
         self.assertEqual(self.advance(service_id, self.admin).status_code, 200)
 
-    def test_revert_steps_back_with_a_new_log_and_restores_the_sample(self):
+    def test_revert_only_steps_back_from_processing_with_a_new_log(self):
         service_id = self.confirm().data['serviceRequestId']
         self.assertEqual(self.revert(service_id).status_code, 409)  # nothing before WAITING_SAMPLE
-        for _ in range(2):
-            self.assertEqual(self.advance(service_id).status_code, 200)
+        self.assertEqual(self.advance(service_id).status_code, 200)
+        # the tube is in the lab: "received" is never undone back to "por llegar"
+        self.assertEqual(self.revert(service_id).status_code, 409)
+        self.assertEqual(self.advance(service_id).status_code, 200)
         logs_before = domain.ServiceStatusLog.objects.filter(request_id=service_id).count()
-        for previous, expected in (('PROCESSING', 'SAMPLE_RECEIVED'), ('SAMPLE_RECEIVED', 'WAITING_SAMPLE')):
-            response = self.revert(service_id)
-            self.assertEqual(response.status_code, 200, response.data)
-            self.assertEqual((response.data['previousStatus'], response.data['status']), (previous, expected))
-            log = domain.ServiceStatusLog.objects.get(pk=response.data['statusLogId'])
-            self.assertEqual((log.status.code, log.actor), (expected, self.analyst.app_user))
-        # history only grows: both steps forward are still there
-        self.assertEqual(domain.ServiceStatusLog.objects.filter(request_id=service_id).count(), logs_before + 2)
-        sample = domain.Sample.objects.get(service_request_id=service_id)
-        self.assertEqual((sample.status, sample.collected_at), ('pending_collection', None))
-        self.assertEqual(get_service_projection(self.owner).service_status, 'PENDING')
+        response = self.revert(service_id)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual((response.data['previousStatus'], response.data['status']), ('PROCESSING', 'SAMPLE_RECEIVED'))
+        log = domain.ServiceStatusLog.objects.get(pk=response.data['statusLogId'])
+        self.assertEqual((log.status.code, log.actor), ('SAMPLE_RECEIVED', self.analyst.app_user))
+        # history only grows: the step forward is still there
+        self.assertEqual(domain.ServiceStatusLog.objects.filter(request_id=service_id).count(), logs_before + 1)
+        self.assertEqual(domain.Sample.objects.get(service_request_id=service_id).status, 'received')
+        self.assertEqual(self.revert(service_id).status_code, 409)
         self.assertEqual(self.advance(service_id).status_code, 200)  # and it can move forward again
 
     def test_revert_refuses_completed_services_and_non_lab_roles(self):

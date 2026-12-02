@@ -3,10 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { API_ENDPOINTS, apiRequest } from '../../config/api';
 import { useSession } from '../../hooks/useSession';
+import { ROLE_FILTERS } from '../../config/adminNav';
 import AdminShell from './AdminShell';
+import { StaffPageBody } from './StaffLoading';
 
 const ROLE_LABEL = { CLIENTE: 'Cliente', ANALISTA: 'Analista', RECEPCION: 'Recepción', ADMIN: 'Administrador' };
-const FILTERS = [['', 'Todos'], ['CLIENTE', 'Clientes'], ['ANALISTA', 'Analistas'], ['RECEPCION', 'Recepción'], ['ADMIN', 'Administradores']];
 const SERVICE_LABEL = { NO_PURCHASED: 'Sin servicio', PENDING: 'Pendiente', COMPLETED: 'Completado' };
 // The role choice an admin can make; the server holds one privileged role at a time.
 const CHOICES = [['none', 'Sin acceso especial'], ['analyst', 'Analista'], ['reception', 'Recepción']];
@@ -66,7 +67,7 @@ const AdminUsers = () => {
   const [state, setState] = useState({ status: 'loading', users: [] });
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState(null);
-  const filter = FILTERS.some(([code]) => code === params.get('rol')) ? params.get('rol') : '';
+  const filter = ROLE_FILTERS.some(([code]) => code === params.get('rol')) ? params.get('rol') : '';
 
   const load = useCallback(async () => {
     setState({ status: 'loading', users: [] });
@@ -89,13 +90,8 @@ const AdminUsers = () => {
   }));
 
   return (
-    <AdminShell section="admin_users" lede="Las cuentas de GenomIA. Abre una fila para ver sus fechas o cambiar su rol.">
-      {state.status === 'loading' && (
-        <div className="adm-sheet" role="status" aria-busy="true">
-          <span className="pgx-sr">Cargando usuarios…</span>
-          {['70%', '55%', '80%', '60%'].map((w) => <span key={w} className="pgx-skel" style={{ '--w': w }} aria-hidden="true" />)}
-        </div>
-      )}
+    <AdminShell section="admin_users">
+      {state.status === 'loading' && <StaffPageBody page="admin_users" />}
       {state.status === 'error' && (
         <div className="pgx-status">
           <p role="alert">No se pudo cargar la lista de usuarios.</p>
@@ -105,7 +101,7 @@ const AdminUsers = () => {
       {state.status === 'ready' && (
         <>
           <ul className="adm-tabs" aria-label="Filtrar por rol">
-            {FILTERS.map(([code, label]) => (
+            {ROLE_FILTERS.map(([code, label]) => (
               <li key={code || 'all'}>
                 <button type="button" className="adm-tab" aria-pressed={filter === code} onClick={() => setFilter(code)}>
                   <span>{label}</span> <b>{code ? counts[code] || 0 : state.users.length}</b>

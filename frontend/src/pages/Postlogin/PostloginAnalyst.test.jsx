@@ -79,7 +79,7 @@ it('advances a sample only after confirming, then shows its new stage', async ()
   expect([...view.querySelectorAll('.an-kpis dd')].map((d) => d.textContent)).toEqual(['12', '3', '1', '2']);
 });
 
-it('steps a sample back one stage, and offers no step back once completed', async () => {
+it('steps an analysis back to received, and never undoes received or completed', async () => {
   api({ ok: true, data: { status: 'SAMPLE_RECEIVED' } });
   const view = await render();
   const row = (code) => [...view.querySelectorAll('.pgx-row')].find((r) => r.textContent.includes(code));
@@ -94,6 +94,9 @@ it('steps a sample back one stage, and offers no step back once completed', asyn
   await act(async () => row('GEN-002').click()); // first stage: forward only
   expect(view.querySelector('.an-back')).toBeNull();
   expect(view.querySelector('.an-go').textContent).toBe('Recibir en laboratorio');
+  await act(async () => row('GEN-001').click()); // now Muestra recibida: the tube is in the lab, no way back
+  expect(view.querySelector('.an-back')).toBeNull();
+  expect(view.querySelector('.an-go').textContent).toBe('Iniciar análisis');
 });
 
 it('opens the sample trail on demand, newest first, with step backs marked', async () => {
@@ -125,4 +128,17 @@ it('logs out through the account menu', async () => {
   await act(async () => view.querySelector('.acct__item--danger').click());
   expect(clearToken).toHaveBeenCalledOnce();
   expect(view.querySelector('[data-testid="at"]').textContent).toBe('/');
+});
+
+it('tells the lab which waiting samples reception already took, and who', async () => {
+  const mark = { received_at: '2026-11-26T15:40:00Z', received_by: 'Raúl Recepción' };
+  Object.assign(QUEUE[1], mark); // GEN-002, waiting
+  Object.assign(QUEUE[0], mark); // GEN-001, already in the lab: no mark needed
+  api();
+  const view = await render();
+  for (const r of [QUEUE[0], QUEUE[1]]) { delete r.received_at; delete r.received_by; }
+  const row = (code) => [...view.querySelectorAll('.pgx-row')].find((r) => r.textContent.includes(code));
+  expect(row('GEN-002').querySelector('.an-received').textContent).toMatch(/Recibida en recepción.*Raúl Recepción/);
+  expect(row('GEN-001').querySelector('.an-received')).toBeNull();
+  expect(row('GEN-003').querySelector('.an-received')).toBeNull();
 });
