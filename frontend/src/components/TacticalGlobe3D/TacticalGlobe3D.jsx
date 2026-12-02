@@ -1433,7 +1433,9 @@ const TacticalGlobe3D = ({
         onPointerLeave={() => trackContinentHover(null)}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
-        onLostPointerCapture={handlePointerCancel}
+        // only the map's own loss ends a drag: a touch is first captured by the country under the finger, and
+        // moving that capture to the map fires the country's lostpointercapture, which bubbles up here
+        onLostPointerCapture={(event) => { if (event.target === event.currentTarget) handlePointerCancel(event); }}
         onClickCapture={handleMapClickCapture}
         onClick={handleBackgroundClick}
       >

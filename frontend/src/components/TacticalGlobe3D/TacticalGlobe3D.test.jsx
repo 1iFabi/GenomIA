@@ -357,6 +357,30 @@ describe('TacticalGlobe3D', () => {
     expect(scheduledFrame).toEqual(expect.any(Function));
   });
 
+  it('a finger dragged from a country keeps turning the globe when the capture moves to the map', async () => {
+    // A touch is captured by the country it lands on; the drag moves that capture to the map,
+    // and the country's lostpointercapture bubbles up to the map. That must not end the drag.
+    const { container: globe } = await renderGlobe();
+    const map = globe.querySelector('svg');
+    const country = globe.querySelector('[data-geography-id]');
+    await dispatchPointerEvent(country, 'pointerdown', { clientX: 100, clientY: 100, pointerType: 'touch' });
+    await dispatchPointerEvent(country, 'pointermove', { clientX: 108, clientY: 100, pointerType: 'touch' });
+    await dispatchPointerEvent(country, 'lostpointercapture', { pointerType: 'touch' });
+    await dispatchPointerEvent(map, 'pointermove', { clientX: 130, clientY: 100, pointerType: 'touch' });
+    await dispatchPointerEvent(map, 'pointerup', { clientX: 130, clientY: 100, pointerType: 'touch' });
+    expect(map.getAttribute('data-rotation')).toBe('[-18,0,12]');
+  });
+
+  it('ends the drag when the map itself loses the capture', async () => {
+    const { container: globe } = await renderGlobe();
+    const map = globe.querySelector('svg');
+    await dispatchPointerEvent(map, 'pointerdown', { clientX: 100, clientY: 100 });
+    await dispatchPointerEvent(map, 'pointermove', { clientX: 108, clientY: 100 });
+    await dispatchPointerEvent(map, 'lostpointercapture');
+    await dispatchPointerEvent(map, 'pointermove', { clientX: 130, clientY: 100 });
+    expect(map.getAttribute('data-rotation')).not.toBe('[-18,0,12]');
+  });
+
   it('rejects malformed topology structures before rendering decoded geometry', async () => {
     const topology = createTopology();
     topology.objects.countries.geometries[0].properties = 'invalid-properties';
