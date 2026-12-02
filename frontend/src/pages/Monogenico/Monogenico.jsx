@@ -187,9 +187,7 @@ const Monogenico = () => {
                 </section>
               ) : (
                 <>
-                  <section className="ask" aria-labelledby={`${uid}-ask`}>
-                    <h2 id={`${uid}-ask`}>Cada gen responde una pregunta</h2>
-                    <p className="ask__intro">Depende de cómo se hereda el gen y de cuántas copias tienes alteradas. Elige una para ver sus genes.</p>
+                  <section className="ask" aria-label="Preguntas sobre tus genes">
                     <div className="tabs" role="tablist" aria-label="Preguntas" onKeyDown={onTabKey} data-tour="questions">
                       {Object.entries(QUESTIONS).map(([key, question]) => (
                         <button key={key} type="button" role="tab" id={`${uid}-tab-${key}`} data-q={key}
