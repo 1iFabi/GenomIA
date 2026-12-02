@@ -368,8 +368,8 @@
     --gutter: 1.375rem;
   }
 
-  /* the phone dashboard is the helix alone: Genomin opens from the account menu */
-  :root:has(.hx__mods) .genomin-launcher {
+  /* no half of the screen to point at: the tour says Genomin's part in a centred card */
+  .hx__tour-zone {
     display: none;
   }
 

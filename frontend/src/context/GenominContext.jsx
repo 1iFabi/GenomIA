@@ -7,8 +7,6 @@ export function GenominProvider({ children }) {
   const [open, setOpen] = useState(false);
   const [pendingQuery, setPendingQuery] = useState("");
 
-  const openGenomin = useCallback(() => setOpen(true), []);
-
   const askGenomin = useCallback((queryString) => {
     setPendingQuery(queryString || "");
     setOpen(true);
@@ -27,7 +25,6 @@ export function GenominProvider({ children }) {
         setOpen,
         pendingQuery,
         consumePendingQuery,
-        openGenomin,
         askGenomin,
       }}
     >

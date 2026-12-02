@@ -1984,9 +1984,13 @@
   background: linear-gradient(to bottom, #e8d4f0 65%, rgb(232 212 240 / 0));
 }
 
-/* the account menu carries Genomin here; the deck owns the bottom of the screen */
-body:has(.anc-phone) .genomin-launcher {
-  display: none;
+/* Genomin waits on the globe's lower edge, just above the deck: the deck owns the bottom of the screen */
+body:has(.anc-phone) .genomin-shell {
+  bottom: calc(min(20rem, 40dvh) + 2.5rem); /* over the legend line too */
+}
+
+body:has(.anc-phone .cdeck-detail) .genomin-shell {
+  bottom: calc(min(34rem, 60dvh) + 0.25rem);
 }
 
 .anc-phone__title {

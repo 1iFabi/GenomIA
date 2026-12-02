@@ -1,7 +1,6 @@
-import React, { useContext, useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Globe, LogOut, Menu, MessageCircleQuestion, UserRound, X } from 'lucide-react';
-import { GenominContext } from '../../context/use-genomin';
+import { Globe, LogOut, Menu, UserRound, X } from 'lucide-react';
 import './AccountMenu.css';
 
 /**
@@ -15,7 +14,6 @@ const AccountMenu = ({ user, onLogout, className = '', role = 'Cliente GenomIA' 
   const root = useRef(null);
   const toggle = useRef(null);
   const id = useId();
-  const genomin = useContext(GenominContext); // optional: the menu also renders outside the provider
   const name = [user?.first_name, user?.firstName, user?.name, user?.username].find(Boolean);
   const firstName = name ? String(name).split(' ')[0] : 'Tu cuenta';
 
@@ -58,13 +56,6 @@ const AccountMenu = ({ user, onLogout, className = '', role = 'Cliente GenomIA' 
           <ul>
             <li><Link className="acct__item" to="/profile" onClick={close}><UserRound aria-hidden="true" />Mi cuenta</Link></li>
             <li><Link className="acct__item" to="/" onClick={close}><Globe aria-hidden="true" />Ir al sitio de GenomIA</Link></li>
-            {genomin && (
-              <li>
-                <button type="button" className="acct__item" onClick={() => { close(); genomin.openGenomin(); }}>
-                  <MessageCircleQuestion aria-hidden="true" />Pregúntale a Genomin
-                </button>
-              </li>
-            )}
             {onLogout && (
               <>
                 <li className="acct__sep" aria-hidden="true" />

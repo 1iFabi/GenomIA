@@ -26,15 +26,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it('opens Genomin from the menu, and leaves the item out without its provider', async () => {
-  let items = await mount(<GenominProvider><AccountMenu /><Probe /></GenominProvider>);
-  const ask = items.find((el) => el.textContent === 'Pregúntale a Genomin');
-  await act(async () => ask.click());
-  expect(container.querySelector('[data-testid="genomin"]').textContent).toBe('open');
-  expect(container.querySelector('.acct__pop')).toBeNull();
-  await act(async () => root.unmount());
-  container.remove();
-
-  items = await mount(<AccountMenu />);
-  expect(items.map((el) => el.textContent)).not.toContain('Pregúntale a Genomin');
+it('no longer carries Genomin: he is on screen on every page, the phone too', async () => {
+  const items = await mount(<GenominProvider><AccountMenu /><Probe /></GenominProvider>);
+  expect(items.map((el) => el.textContent)).toEqual(['Mi cuenta', 'Ir al sitio de GenomIA']);
 });
