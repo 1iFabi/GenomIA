@@ -85,7 +85,8 @@ deploy_api() {
   # fine while deploys are a few a day, switch to a backend-only release asset if they get frequent
   curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$full" \
     | tar -xz -C "$tmp" --strip-components=1 --wildcards '*/backend/sequoh/*'
-  podman build -q -t "$IMAGE:$sha" -f "$tmp/backend/sequoh/Containerfile" "$tmp/backend/sequoh" >/dev/null
+  # docker format: OCI drops the Containerfile HEALTHCHECK
+  podman build -q --format docker -t "$IMAGE:$sha" -f "$tmp/backend/sequoh/Containerfile" "$tmp/backend/sequoh" >/dev/null
   if [ "$ROLE" = api-migrate ]; then
     manage migrate --noinput
   elif ! manage migrate --check >/dev/null 2>&1; then
