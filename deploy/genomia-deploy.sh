@@ -36,7 +36,22 @@ case $ROLE in
   api|api-migrate) current=$(sed -n "s|^Image=$IMAGE:||p" "$UNIT") ;;
   *) die "unknown ROLE $ROLE" ;;
 esac
-[ "$sha" = "$current" ] && exit 0
+STATE=/var/lib/genomia-deploy/checked # newest green commit this node already looked at and had nothing to do
+checked=$(cat "$STATE" 2>/dev/null || true)
+if [ "$sha" = "$current" ] || [ "$sha" = "$checked" ]; then exit 0; fi
+
+# rebuild only what the new commits touched: frontend/ on host44, backend/sequoh/ on the API nodes
+case $ROLE in frontend) mine=frontend/ ;; *) mine=backend/sequoh/ ;; esac
+if [ -n "$current" ]; then
+  # GitHub lists at most 300 files per comparison: past that, or if it cannot compare, deploy anyway
+  changed=$(curl -fsS "https://api.github.com/repos/$REPO/compare/$current...$full" \
+    | json '"ALL" if len(d["files"]) >= 300 else "\n".join(f["filename"] for f in d["files"])' 2>/dev/null) || changed=ALL
+  if [ "$changed" != ALL ] && ! grep -q "^$mine" <<<"$changed"; then
+    log "$sha changes nothing under $mine; $current stays"
+    mkdir -p "${STATE%/*}" && echo "$sha" > "$STATE"
+    exit 0
+  fi
+fi
 log "deploying $sha (was ${current:-nothing})"
 
 deploy_frontend() {
@@ -57,6 +72,9 @@ deploy_frontend() {
     rm -rf "$WEB" && cp -a "$WEB.prev" "$WEB" && restorecon -R "$WEB"
     die "nginx did not serve $sha; the previous frontend is back"
   fi
+  # every build adds newly hashed bundles: the copy above just touched the live ones, so whatever is older
+  # than a week is a bundle no page served in the last week can still ask for
+  find "$WEB/assets" -type f -mtime +7 -delete
 }
 
 manage() { # a one-off container with the service's secrets, for migrate
@@ -101,6 +119,7 @@ deploy_api() {
   # keep the newest $KEEP images (podman lists newest first) and never the one running
   podman images --format '{{.Tag}}' "$IMAGE" | tail -n +$((KEEP + 1)) | grep -vx "$sha" \
     | xargs -r -I{} podman rmi "$IMAGE:{}" >/dev/null || true
+  podman image prune -f >/dev/null || true # build layers left without a tagged image
 }
 
 case $ROLE in
