@@ -15,8 +15,7 @@ import {
 } from '@animateicons/react/lucide';
 import { Expand as ExpandIcon, Shrink as ShrinkIcon } from 'lucide-react';
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
-import gsap from 'gsap';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_ENDPOINTS, apiRequest, clearToken } from '../../config/api';
 import { AuthProvider } from '../../contexts/AuthContext';
 import ProtectedRoute from '../../components/ProtectedRoute';
@@ -432,10 +431,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-
-// GSAP's ticker runs on the setTimeout frames above: put it to sleep (which clears its pending frame) while
-// window still exists, or a frame left over fires after the environment is torn down and throws
-afterAll(() => gsap.ticker.sleep());
 
 describe('Ancestria insight rail', () => {
   it('marks the tour steps and starts its tour once the results are ready', async () => {
