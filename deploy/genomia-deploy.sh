@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Deploys the newest commit on main whose "tests" workflow passed on GitHub. genomia-deploy.timer runs it
 # every 5 minutes on each node; /etc/genomia/deploy.env sets ROLE:
-#   frontend     host44: builds the frontend and publishes it to nginx
+#   frontend     host44: builds the frontend from the git clone in /opt/genomia-src and publishes it to nginx
 #   api-migrate  host53: builds the API image, migrates the database once, swaps the container
 #   api          host41: builds the API image and swaps the container once host53 has migrated
+# The API nodes have no git: they download the commit's source as a tarball from GitHub (public repo).
 # Installed as a copy (/usr/local/sbin/genomia-deploy), never run from the repo: a checkout would rewrite it
 # while bash is still reading it.
 set -euo pipefail
-umask 002 # /opt/genomia-src is shared by the genomia-deploy group
 
 REPO=1iFabi/GenomIA
 SRC=/opt/genomia-src
@@ -15,21 +15,21 @@ WEB=/usr/share/nginx/genomia
 UNIT=/etc/containers/systemd/genomia-api.container
 IMAGE=localhost/genomia-api
 KEEP=3 # API images kept for going back by hand
-BUILDER=genomia-build # unprivileged user that fetches and builds; root only publishes
+BUILDER=genomia-build # host44: unprivileged user that fetches and builds; root only publishes
 ROLE=${ROLE:?set ROLE in /etc/genomia/deploy.env: frontend, api-migrate or api}
 
 log() { echo "[$ROLE] $*"; }
 die() { echo "[$ROLE] ERROR: $*" >&2; exit 1; }
-as_builder() { runuser -u "$BUILDER" -- "$@"; }
-g() { as_builder git -c safe.directory="$SRC" -C "$SRC" "$@"; }
+json() { python3 -c "import json, sys; d = json.load(sys.stdin); print($1)"; }
 
 exec 9>/run/genomia-deploy.lock
 flock -n 9 || exit 0 # a deploy is still running
 
 # newest main push whose tests passed (public repo: no token; 3 nodes x 12 calls/h stay under GitHub's 60/h)
-sha=$(curl -fsS "https://api.github.com/repos/$REPO/actions/workflows/tests.yml/runs?branch=main&event=push&status=success&per_page=1" \
-  | python3 -c 'import json, sys; r = json.load(sys.stdin)["workflow_runs"]; print(r[0]["head_sha"][:7] if r else "")')
-[ -n "$sha" ] || { log "no main commit has passed its tests yet"; exit 0; }
+full=$(curl -fsS "https://api.github.com/repos/$REPO/actions/workflows/tests.yml/runs?branch=main&event=push&status=success&per_page=1" \
+  | json 'd["workflow_runs"][0]["head_sha"] if d["workflow_runs"] else ""')
+[ -n "$full" ] || { log "no main commit has passed its tests yet"; exit 0; }
+sha=${full:0:7}
 
 case $ROLE in
   frontend) current=$(cat "$WEB/version.txt" 2>/dev/null || true) ;;
@@ -37,15 +37,17 @@ case $ROLE in
   *) die "unknown ROLE $ROLE" ;;
 esac
 [ "$sha" = "$current" ] && exit 0
-
-g fetch -q origin main
-g merge-base --is-ancestor "$sha" origin/main || die "$sha passed its tests but is no longer on main"
-g checkout -qf --detach "$sha"
 log "deploying $sha (was ${current:-nothing})"
 
 deploy_frontend() {
+  umask 002 # /opt/genomia-src is shared by the genomia-deploy group
+  as_builder() { runuser -u "$BUILDER" -- "$@"; }
+  g() { as_builder git -c safe.directory="$SRC" -C "$SRC" "$@"; }
   command -v npm >/dev/null || die "npm is not installed on this node"
   [ -f "$SRC/frontend/.env.production.local" ] || die "missing $SRC/frontend/.env.production.local (VITE_GOOGLE_CLIENT_ID)"
+  g fetch -q origin main
+  g merge-base --is-ancestor "$full" origin/main || die "$sha passed its tests but is no longer on main"
+  g checkout -qf --detach "$full"
   ( cd "$SRC/frontend" && as_builder npm ci --no-audit --no-fund && as_builder npm run build )
   rm -rf "$WEB.prev" && cp -a "$WEB" "$WEB.prev"
   cp -r "$SRC/frontend/dist/." "$WEB/"
@@ -74,7 +76,16 @@ swap_image() {
 }
 
 deploy_api() {
-  podman build -q -t "$IMAGE:$sha" -f "$SRC/backend/sequoh/Containerfile" "$SRC/backend/sequoh" >/dev/null
+  # main must still contain the commit (a rewritten history can leave a passed run on an orphan)
+  status=$(curl -fsS "https://api.github.com/repos/$REPO/compare/$full...main" | json 'd["status"]')
+  case $status in identical|ahead) ;; *) die "$sha passed its tests but is no longer on main ($status)" ;; esac
+  tmp=$(mktemp -d /var/tmp/genomia-deploy.XXXXXX)
+  trap 'rm -rf "$tmp"' EXIT
+  # shortcut: GitHub only serves the whole repo (~200 MB, mostly frontend media) for the backend's ~2 MB;
+  # fine while deploys are a few a day, switch to a backend-only release asset if they get frequent
+  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$full" \
+    | tar -xz -C "$tmp" --strip-components=1 --wildcards '*/backend/sequoh/*'
+  podman build -q -t "$IMAGE:$sha" -f "$tmp/backend/sequoh/Containerfile" "$tmp/backend/sequoh" >/dev/null
   if [ "$ROLE" = api-migrate ]; then
     manage migrate --noinput
   elif ! manage migrate --check >/dev/null 2>&1; then
