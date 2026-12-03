@@ -188,6 +188,9 @@ class MeAPIView(CSRFDoubleSubmitMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request):
+        locked = evaluation_account_locked(request.user)
+        if locked:
+            return locked
         if not isinstance(request.data, dict) or not request.data or not set(request.data) <= {'username', 'avatar'}:
             return Response({"error": "Solo se puede cambiar username o avatar"}, status=status.HTTP_400_BAD_REQUEST)
         u = request.user
@@ -284,6 +287,19 @@ class MeAPIView(CSRFDoubleSubmitMixin, APIView):
 
 PURCHASE_NAME_MAX_LENGTH = 30
 
+# The usability evaluation's accounts are shared by many people (genoma/evaluation_accounts.py): none of them
+# may change, delete or fill one in for the rest.
+EVALUATION_EMAIL_SUFFIX = '@prueba.genomia.cl'
+
+
+def evaluation_account_locked(user):
+    """A 403 for a shared evaluation account, None for anyone else."""
+    if (getattr(user, 'email', '') or '').lower().endswith(EVALUATION_EMAIL_SUFFIX):
+        return Response({"error": "Esta es una cuenta de prueba compartida: no se puede modificar."},
+                        status=status.HTTP_403_FORBIDDEN)
+    return None
+
+
 
 class PurchaseProfileAPIView(CSRFDoubleSubmitMixin, APIView):
     """Datos que se piden recién al iniciar la compra (Ley 21.719: no en el registro).
@@ -296,6 +312,9 @@ class PurchaseProfileAPIView(CSRFDoubleSubmitMixin, APIView):
     throttle_scope = 'register'
 
     def post(self, request):
+        locked = evaluation_account_locked(request.user)
+        if locked:
+            return locked
         user = request.user
         if not AppUser.objects.filter(django_user=user, role__code=Role.Code.CLIENTE).exists():
             return Response({"error": "Solo los clientes pueden iniciar una compra"}, status=status.HTTP_403_FORBIDDEN)
@@ -350,6 +369,9 @@ class ChangePasswordAPIView(CSRFDoubleSubmitMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        locked = evaluation_account_locked(request.user)
+        if locked:
+            return locked
         try:
             data = json.loads(request.body or '{}')
             current_password = data.get('current_password', '')
@@ -446,6 +468,9 @@ class DeleteAccountAPIView(CSRFDoubleSubmitMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     def delete(self, request):
+        locked = evaluation_account_locked(request.user)
+        if locked:
+            return locked
         try:
             data = json.loads(request.body or '{}')
         except json.JSONDecodeError:
