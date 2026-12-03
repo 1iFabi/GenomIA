@@ -111,6 +111,8 @@ const hazeIn = (timeline, content, at = 0) => timeline.fromTo(content, {
   filter: 'blur(0px)',
   duration: ENTRANCE_DURATION_S,
   stagger: CONTENT_STAGGER_S,
+  // GSAP may defer a tween's first write to the end of the tick; the haze must be on before any paint
+  lazy: false,
   ease: CONTENT_EASE,
 }, at);
 
