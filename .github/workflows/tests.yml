@@ -9,15 +9,6 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: genomia_db
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       ENVIRONMENT: development
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/genomia_db
@@ -26,6 +17,12 @@ jobs:
         working-directory: backend/sequoh
     steps:
       - uses: actions/checkout@v4
+      # the runner's own PostgreSQL, not a service container: the synthetic import refuses any server that is
+      # not on loopback (genoma/synthetic_import.py), and a service container answers from another address
+      - run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
+          sudo -u postgres createdb genomia_db
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen --python 3.11
       - run: uv run python manage.py test
