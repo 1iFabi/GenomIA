@@ -1,0 +1,10 @@
+[Unit]
+Description=GenomIA: deploy the newest main commit whose tests passed
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/genomia/deploy.env
+ExecStart=/usr/local/sbin/genomia-deploy
+TimeoutStartSec=30min
