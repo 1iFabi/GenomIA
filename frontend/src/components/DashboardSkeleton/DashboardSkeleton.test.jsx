@@ -68,7 +68,7 @@ describe('DashboardSkeleton', () => {
   it.each([
     // one globe for the desktop frame, one for the phone's, which carries the continent deck under it
     ['/dashboard/ancestria', 'ancestria', '.cskel-globe', 2],
-    ['/dashboard/ancestria', 'ancestria', '.askel__phone .cdeck__card', 2],
+    ['/dashboard/ancestria', 'ancestria', '.askel__phone .cdeck-skel__row', 3],
     ['/dashboard/enfermedades', 'enfermedades', '.cskel-panel', 2],
     ['/dashboard/modulos', 'modulos', '.cskel-panel', 3],
   ])('draws %s like the result page: module bar, title and its own content', async (pathname, page, selector, count) => {

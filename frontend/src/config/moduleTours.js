@@ -28,8 +28,8 @@ export const MODULE_TOURS = {
   global_ancestry: [
     { target: 'map', title: 'Tu mapa', text: 'Los continentes en color son de donde viene parte de tu ADN; los claros, donde no registramos ancestría.' },
     { target: 'panel', title: 'Tus poblaciones', text: 'Toca un continente para ver sus poblaciones y cuánto aporta cada una.' },
-    // the phone: the continent deck under the globe; its legend sits inside the globe the map step shows
-    { target: 'deck', title: 'Tus continentes', text: 'Desliza para ver cada continente y toca su tarjeta para verlo en el mapa. Toca un país para abrir su detalle, con las pestañas «Resumen», «Comparación» y «Curiosidad».' },
+    // the phone: the continent list under the globe; its legend sits inside the globe the map step shows
+    { target: 'deck', title: 'Tus continentes', text: 'Toca un continente para verlo en el mapa con sus poblaciones y países. Toca un país para abrir su detalle, con las pestañas «Resumen», «Comparación» y «Curiosidad».' },
     { target: 'legend', unless: 'deck', title: 'Los colores', text: 'Qué significa cada color del mapa. Cambia cuando abres un continente.' },
     BAR,
     ...GENOMIN,

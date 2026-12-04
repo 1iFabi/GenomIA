@@ -724,7 +724,7 @@ const Ancestria = () => {
     </div>
   );
 
-  // The phone: the globe on the module's lilac and the continent deck under the thumb.
+  // The phone: the globe on the module's lilac and, under the thumb, the continents one level at a time.
   // Everything the desktop panel shows lives in the deck.
   if (isPhone) {
     return (
@@ -739,13 +739,13 @@ const Ancestria = () => {
         {resultStatus === 'ready' && continents.length > 0 && (
           <ContinentDeck
             continents={continents}
-            shapes={continentShapes}
             groups={ancestryGroups}
             active={activeContinent}
             selectedRow={selectedRow}
             selectedRank={selectedRank}
             cohort={cohort}
             onPick={pickContinent}
+            onWorld={goToWorld}
             onOpenCountry={(row) => openCountry(row, false)}
             onBack={() => pickContinent(continentOfCode(selectedRow.country_code))}
             onRequestCohort={loadCohort}

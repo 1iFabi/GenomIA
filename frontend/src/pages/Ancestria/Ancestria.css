@@ -1980,6 +1980,17 @@
   margin-bottom: 0;
 }
 
+/* the "?" floats bottom-left on phones, over the continent panel here: it waits top-right on the globe instead,
+   just under the bar, lined up with the account circle */
+@media (max-width: 480px) {
+  .anc-phone .rbar__help {
+    top: 80px;
+    right: clamp(1rem, 3.5vw, 3rem);
+    bottom: auto;
+    left: auto;
+  }
+}
+
 .anc-phone .rbar::before {
   background: linear-gradient(to bottom, #e8d4f0 65%, rgb(232 212 240 / 0));
 }

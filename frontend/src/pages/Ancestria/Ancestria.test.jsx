@@ -777,10 +777,10 @@ describe('Ancestria insight rail', () => {
     window.innerWidth = 390;
     await renderPage();
     expect(container.querySelector('#ancestria-insight-panel')).toBeNull();
-    // opens on the whole world: a continent is picked by tapping its card, not by swiping past it
-    expect(container.querySelector('.cdeck__card[aria-current]')).toBeNull();
-    await act(async () => container.querySelector('.cdeck__pick').click());
-    expect(container.querySelector('.cdeck__card[aria-current="true"] .cdeck__name').textContent).toBe('Europa');
+    // opens on the whole world: only the continents, each opened by tapping its row
+    expect(container.querySelector('.cdeck__title')).toBeNull();
+    await act(async () => container.querySelector('.cdeck__continent').click());
+    expect(container.querySelector('.cdeck__title').textContent).toBe('Europa');
     const clickChile = () => act(async () => container.querySelector('[data-geography-id="152"]')
       .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })));
     await clickChile();
@@ -800,9 +800,12 @@ describe('Ancestria insight rail', () => {
     expect(fetch.mock.calls.filter(([url]) => url === API_ENDPOINTS.ANCESTRY_COHORT)).toHaveLength(1);
     expectNeutralCopy();
 
-    await act(async () => panel.querySelector('.cdeck-detail__back').click());
+    await act(async () => panel.querySelector('.cdeck__back').click());
     expect(container.querySelector('.cdeck-detail')).toBeNull();
-    expect(container.querySelector('.cdeck__card[aria-current="true"] .cdeck__name').textContent).toBe('Sudamérica');
+    expect(container.querySelector('.cdeck__title').textContent).toBe('Sudamérica');
+    await act(async () => container.querySelector('.cdeck__back').click());
+    expect(container.querySelector('.cdeck__title')).toBeNull();
+    expect(container.querySelectorAll('.cdeck__continent').length).toBeGreaterThan(1);
   });
 
   it('docks the mobile sheet to the screen bottom, lifts the globe into view on open, and closes on Escape', async () => {

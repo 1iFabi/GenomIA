@@ -16,32 +16,41 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it('swiping only browses; tapping a card picks its continent, and a country row opens it', async () => {
+const mount = (props) => act(async () => root.render(
+  <ContinentDeck continents={continents} groups={[]} active={null} onPick={() => {}} onWorld={() => {}} onOpenCountry={() => {}} {...props} />,
+));
+
+it('opens on the continents alone: name and share, no populations or countries yet', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const onPick = vi.fn();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await mount({ onPick });
+  const rows = container.querySelectorAll('.cdeck__continent');
+  expect([...rows].map((row) => row.textContent)).toEqual(['Europa60.0%', 'Sudamérica40.0%']);
+  expect(container.textContent).not.toContain('España');
+  expect(container.textContent).not.toContain('Ibérico');
+  await act(async () => rows[1].click());
+  expect(onPick).toHaveBeenCalledWith('South America');
+});
+
+it('inside a continent: its populations and countries, and a way back to the world', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const onWorld = vi.fn();
   const onOpenCountry = vi.fn();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  // nothing picked yet: the globe shows the whole world
-  await act(async () => root.render(
-    <ContinentDeck continents={continents} shapes={{}} groups={[]} active={null} onPick={onPick} onOpenCountry={onOpenCountry} />,
-  ));
-  expect(container.querySelector('.cdeck__card').textContent).toContain('1 país');
-  expect(container.querySelector('[aria-current]')).toBeNull();
-  const deck = container.querySelector('.cdeck');
-  Object.defineProperty(deck.children[0], 'offsetLeft', { value: 0 });
-  Object.defineProperty(deck.children[1], 'offsetLeft', { value: 300 });
-  deck.scrollLeft = 320;
-  await act(async () => deck.dispatchEvent(new Event('scroll')));
-  expect(onPick).not.toHaveBeenCalled();
-
-  const pick = container.querySelectorAll('.cdeck__pick')[1];
-  expect(pick.getAttribute('aria-label')).toBe('Ver Sudamérica en el mapa');
-  await act(async () => pick.click());
-  expect(onPick).toHaveBeenCalledWith('South America');
-
-  await act(async () => container.querySelector('.cdeck__rows button').click());
-  expect(onOpenCountry).toHaveBeenCalledWith({ ...continents[0].rows[0], country_code: 'ES' });
-  expect(onPick).toHaveBeenCalledOnce(); // a country row does not also pick its card
+  await mount({ active: 'South America', onWorld, onOpenCountry });
+  expect(container.querySelector('.cdeck__continent')).toBeNull();
+  expect(container.querySelector('.cdeck__title').textContent).toBe('Sudamérica');
+  expect(container.textContent).toContain('Andino');
+  expect(container.textContent).not.toContain('Europa');
+  const countries = container.querySelectorAll('.cdeck__places button');
+  expect([...countries].map((b) => b.textContent)).toEqual(['Chile', 'Argentina']);
+  await act(async () => countries[1].click());
+  expect(onOpenCountry).toHaveBeenCalledWith({ ...continents[1].rows[0], country_code: 'AR' });
+  await act(async () => container.querySelector('.cdeck__back').click());
+  expect(onWorld).toHaveBeenCalledOnce();
 });
