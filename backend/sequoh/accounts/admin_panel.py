@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from reception.models import ReceptionAccessLog
 from reception.views import RECEIVED_RANGES, range_start
 from services.models import ServiceStatusLog
-from services.status import get_service_projections
+from services.status import ClientStatus, get_service_projections
 
 from .authentication import JWTAuthentication
 from .models import ANONYMIZED_USERNAME_PREFIX, AppUser, GeneticDataAccessLog, Role
@@ -52,9 +52,9 @@ class AdminOverviewAPIView(AdminOnlyView):
         if self.forbidden:
             return Response({"error": "No tienes permisos"}, status=status.HTTP_403_FORBIDDEN)
         now = timezone.now()
-        client_ids = _active_client_ids()
+        projections = get_service_projections(_active_client_ids()).values()
         # Same projection as the stats and the analyst view, so a malformed service is left out everywhere.
-        services = [p for p in get_service_projections(client_ids).values() if p.request_status in STAGES]
+        services = [p for p in projections if p.request_status in STAGES]
         stages = []
         for code in STAGES:
             here = [p for p in services if p.request_status == code]
@@ -66,7 +66,8 @@ class AdminOverviewAPIView(AdminOnlyView):
             })
         completed = stages[-1]["count"]
         return self.fresh({
-            "clients": len(client_ids),
+            # A client is someone who bought a service; a bare sign-up is only an account (see Usuarios).
+            "clients": sum(p.service_status != ClientStatus.NO_PURCHASED for p in projections),
             "services_open": len(services) - completed,
             "services_completed": completed,
             "stages": stages,

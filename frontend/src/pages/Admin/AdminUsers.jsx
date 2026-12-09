@@ -7,13 +7,15 @@ import { ROLE_FILTERS } from '../../config/adminNav';
 import AdminShell from './AdminShell';
 import { StaffPageBody } from './StaffLoading';
 
-const ROLE_LABEL = { CLIENTE: 'Cliente', ANALISTA: 'Analista', RECEPCION: 'Recepción', ADMIN: 'Administrador' };
+const ROLE_LABEL = { CLIENTE: 'Cliente', CUENTA: 'Cuenta creada', ANALISTA: 'Analista', RECEPCION: 'Recepción', ADMIN: 'Administrador' };
 const SERVICE_LABEL = { NO_PURCHASED: 'Sin servicio', PENDING: 'Pendiente', COMPLETED: 'Completado' };
 // The role choice an admin can make; the server holds one privileged role at a time.
 const CHOICES = [['none', 'Sin acceso especial'], ['analyst', 'Analista'], ['reception', 'Recepción']];
 const CHOICE_OF = { ANALISTA: 'analyst', RECEPCION: 'reception' };
 
 const roleOf = (u) => u.roles?.[0] ?? 'CLIENTE';
+// A client bought a service; a CLIENTE sign-up with none is only an account.
+const groupOf = (u) => (roleOf(u) === 'CLIENTE' && u.service_status === 'NO_PURCHASED' ? 'CUENTA' : roleOf(u));
 const nameOf = (u) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username || u.email;
 const DAY = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' });
 const day = (iso) => (iso ? DAY.format(new Date(iso)) : 'Nunca');
@@ -77,10 +79,10 @@ const AdminUsers = () => {
 
   useEffect(() => { load(); }, [load]);
 
-  const counts = useMemo(() => state.users.reduce((acc, u) => ({ ...acc, [roleOf(u)]: (acc[roleOf(u)] || 0) + 1 }), {}), [state.users]);
+  const counts = useMemo(() => state.users.reduce((acc, u) => ({ ...acc, [groupOf(u)]: (acc[groupOf(u)] || 0) + 1 }), {}), [state.users]);
   const shown = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return state.users.filter((u) => (!filter || roleOf(u) === filter)
+    return state.users.filter((u) => (!filter || groupOf(u) === filter)
       && (!term || `${nameOf(u)} ${u.email}`.toLowerCase().includes(term)));
   }, [state.users, filter, query]);
 
@@ -145,7 +147,7 @@ const AdminUsers = () => {
                             onClick={(e) => { e.stopPropagation(); setOpenId(isOpen ? null : u.id); }}>{nameOf(u)}</button>
                           <span className="adm-email">{u.email}</span>
                         </td>
-                        <td>{ROLE_LABEL[roleOf(u)] ?? roleOf(u)}</td>
+                        <td>{ROLE_LABEL[groupOf(u)] ?? groupOf(u)}</td>
                         <td className="pgx-wide">{SERVICE_LABEL[u.service_status] ?? u.service_status}</td>
                         <td className="pgx-chev"><ChevronDown size={16} aria-hidden="true" /></td>
                       </tr>

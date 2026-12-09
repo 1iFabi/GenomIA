@@ -83,7 +83,7 @@ describe('DashboardSkeleton', () => {
 
   it.each([
     ['admin', '/dashboard', 'Resumen', '.adm-figure', 3],
-    ['admin', '/dashboard/admin/usuarios', 'Usuarios', '.adm-tabs li', 5],
+    ['admin', '/dashboard/admin/usuarios', 'Usuarios', '.adm-tabs li', 6],
     ['admin', '/dashboard/admin/analysts', 'Usuarios', '.pgx-row--ghost', 6],
     ['admin', '/dashboard/admin/actividad', 'Actividad', '.pgx-row--ghost', 6],
     ['reception', '/dashboard', 'Recepción', '.rcp-search .pgx-search', 1],

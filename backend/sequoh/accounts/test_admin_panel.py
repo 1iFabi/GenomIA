@@ -87,7 +87,8 @@ class AdminOverviewTests(PanelFixtures, TestCase):
         self.assertEqual(set(data), {
             'clients', 'services_open', 'services_completed', 'stages', 'generated_at',
         })
-        self.assertEqual((data['clients'], data['services_open'], data['services_completed']), (4, 2, 1))
+        # ov-no-service only signed up: an account, not a client.
+        self.assertEqual((data['clients'], data['services_open'], data['services_completed']), (3, 2, 1))
         self.assertEqual([s['code'] for s in data['stages']],
                          ['WAITING_SAMPLE', 'SAMPLE_RECEIVED', 'PROCESSING', 'COMPLETED'])
         self.assertEqual([s['count'] for s in data['stages']], [1, 0, 1, 1])

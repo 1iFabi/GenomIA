@@ -22,7 +22,7 @@ export const RECEPTION_SECTIONS = [
 ];
 
 // The fixed tabs and figure names of the staff pages, shared by each page and its loading skeleton.
-export const ROLE_FILTERS = [['', 'Todos'], ['CLIENTE', 'Clientes'], ['ANALISTA', 'Analistas'], ['RECEPCION', 'Recepción'], ['ADMIN', 'Administradores']];
+export const ROLE_FILTERS = [['', 'Todos'], ['CLIENTE', 'Clientes'], ['CUENTA', 'Cuentas creadas'], ['ANALISTA', 'Analistas'], ['RECEPCION', 'Recepción'], ['ADMIN', 'Administradores']];
 export const ACTIVITY_KINDS = [['', 'Todo'], ['genetic', 'Resultados'], ['reception', 'Recepción'], ['status', 'Estados']];
 // The period filter of the reception's received list and of the admin activity.
 export const DATE_RANGES = [['today', 'Hoy'], ['week', 'Esta semana'], ['all', 'Todo']];

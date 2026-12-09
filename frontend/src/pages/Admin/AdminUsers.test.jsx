@@ -21,6 +21,7 @@ const USERS = [
   row(3, 'Juan', 'juan.soto@gmail.com', 'CLIENTE', { service_status: 'PENDING', last_login: '2026-11-20T09:00:00-03:00' }),
   row(4, 'Rosa', 'rosa@genomia.dev', 'RECEPCION'),
   row(5, 'Otra', 'otra-admin@genomia.dev', 'ADMIN'),
+  { ...row(6, '', 'pixelgato92@genomia.dev', 'CLIENTE'), username: 'pixelgato92', last_name: '' },
 ];
 let saveReply;
 const respond = () => apiRequest.mockImplementation(async (url) => {
@@ -55,7 +56,7 @@ describe('AdminUsers', () => {
   it('lists name, email, role and service, and finds a user by part of the email', async () => {
     const view = await mountPage(<AdminUsers />, '/dashboard/admin/usuarios');
     await flush();
-    expect(rows(view)).toHaveLength(5);
+    expect(rows(view)).toHaveLength(6);
     expect(rowOf(view, 'juan.soto@gmail.com').textContent).toContain('Cliente');
     expect(rowOf(view, 'juan.soto@gmail.com').textContent).toContain('Pendiente');
     await type(view, 'soto@');
@@ -70,6 +71,17 @@ describe('AdminUsers', () => {
     expect(admins.textContent).toContain('2');
     await act(async () => admins.click());
     expect(rows(view)).toHaveLength(2);
+  });
+
+  it('keeps sign-ups without a service apart from clients, shown by their username', async () => {
+    const view = await mountPage(<AdminUsers />, '/dashboard/admin/usuarios?rol=CUENTA');
+    await flush();
+    expect(rows(view)).toHaveLength(1);
+    expect(rows(view)[0].textContent).toContain('pixelgato92');
+    expect(rows(view)[0].textContent).toContain('Cuenta creada');
+    const tab = (label) => [...view.querySelectorAll('.adm-tab')].find((c) => c.textContent.startsWith(label));
+    expect(tab('Cuentas creadas').textContent).toContain('1');
+    expect(tab('Clientes').textContent).toContain('1'); // Juan, who bought a service
   });
 
   it('opens a row with its dates and the role choice', async () => {
@@ -102,7 +114,7 @@ describe('AdminUsers', () => {
     await pick(view, 'Sin acceso especial');
     await save(view);
     expect(posted()).toEqual({ userId: 2, grant: false, role: 'analyst' });
-    expect(rowOf(view, 'ana@genomia.dev').textContent).toContain('Cliente');
+    expect(rowOf(view, 'ana@genomia.dev').textContent).toContain('Cuenta creada'); // no service bought, so only an account
   });
 
   it('keeps the role and shows the error when the server refuses', async () => {
@@ -133,13 +145,13 @@ describe('AdminUsers', () => {
     respond();
     await act(async () => [...view.querySelectorAll('button')].find((b) => b.textContent === 'Reintentar').click());
     await flush();
-    expect(rows(view)).toHaveLength(5);
+    expect(rows(view)).toHaveLength(6);
   });
 
   it('keeps the tabs and table in place while the list loads', async () => {
     apiRequest.mockImplementation(() => new Promise(() => {}));
     const view = await mountPage(<AdminUsers />);
-    expect(view.querySelectorAll('.adm-tabs li')).toHaveLength(5);
+    expect(view.querySelectorAll('.adm-tabs li')).toHaveLength(6);
     expect(view.querySelectorAll('[aria-busy="true"] .pgx-row--ghost')).toHaveLength(6);
   });
 });
