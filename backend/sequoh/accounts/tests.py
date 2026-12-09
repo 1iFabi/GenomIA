@@ -2048,12 +2048,34 @@ class GeneticResultsAccessTests(TestCase):
         self.assertEqual(
             list(GeneticDataAccessLog.objects.order_by('pk').values_list(
                 'actor_user_id', 'subject_user_id', 'resource', 'outcome', 'ip')),
-            [(pk, pk, 'results', 'not_found', '127.0.0.1'), (pk, pk, 'ancestry_cohort', 'not_found', '127.0.0.1')],
+            [(pk, pk, 'results', 'not_found', '127.0.0.1')],  # The cohort is part of the ancestry visit: stream only.
         )
         self.assertEqual(len(logs.output), 2)
         for line in logs.output:
             self.assertIn(f'genetic_data_access actor={pk} subject={pk}', line)
             self.assertNotIn('audited', line)  # Ids only, never the username or email.
+
+    def test_one_row_per_visit_but_every_read_in_the_stream(self):
+        with self.assertLogs('genomia.audit', 'INFO') as logs:
+            for _ in range(3):  # Each results page fetches the same data.
+                self.client.get(self.URLS[0])
+        self.assertEqual(len(logs.output), 3)
+        self.assertEqual(GeneticDataAccessLog.objects.count(), 1)
+        GeneticDataAccessLog.objects.update(created_at=timezone.now() - timedelta(minutes=31))
+        self.client.get(self.URLS[0])  # A later visit is a new row.
+        self.assertEqual(GeneticDataAccessLog.objects.count(), 2)
+
+    def test_migration_collapses_older_rows_into_visits(self):
+        from importlib import import_module
+        from django.apps import apps
+        start = timezone.now() - timedelta(days=1)
+        for minutes, resource in ((0, 'results'), (10, 'results'), (29, 'ancestry_cohort'), (40, 'results')):
+            log = GeneticDataAccessLog.objects.create(actor_user_id=1, subject_user_id=1, resource=resource,
+                                                      outcome='ok')
+            GeneticDataAccessLog.objects.filter(pk=log.pk).update(created_at=start + timedelta(minutes=minutes))
+        import_module('accounts.migrations.0012_collapse_genetic_access_visits').collapse_visits(apps, None)
+        self.assertEqual(sorted(GeneticDataAccessLog.objects.values_list('created_at', flat=True)),
+                         [start, start + timedelta(minutes=40)])  # 10 is a repeat; 40 opens a new visit.
 
     def test_anonymous_reads_are_refused_and_leave_no_access_row(self):
         anonymous = APIClient()

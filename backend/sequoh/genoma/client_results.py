@@ -21,7 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.authentication import JWTAuthentication
-from accounts.audit import record_genetic_access
+from accounts.audit import audit, record_genetic_access
 from accounts.models import AppUser, GeneticDataAccessLog, Role
 from genoma.gene_inheritance import inheritance, mondo_ids
 from genoma.models import Analysis, AnalysisResult, DataRelease, Genotype, VariantAnnotation, VariantPlacement
@@ -651,8 +651,9 @@ class AncestryCohortAPIView(APIView):
 
     def get(self, request):
         data = read_ancestry_cohort(request.user)
-        record_genetic_access(request, GeneticDataAccessLog.Resource.ANCESTRY_COHORT, request.user.pk,
-                              'not_found' if data is None else 'ok')
+        # Part of the ancestry page, whose results read already leaves the row: log stream only.
+        audit('genetic_data_access', request, actor=request.user.pk, subject=request.user.pk,
+              resource=GeneticDataAccessLog.Resource.ANCESTRY_COHORT, outcome='not_found' if data is None else 'ok')
         if data is None:
             return Response({'error': 'No hay resultados disponibles'}, status=status.HTTP_404_NOT_FOUND)
         return Response(data)

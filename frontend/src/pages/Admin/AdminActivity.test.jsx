@@ -13,8 +13,8 @@ vi.mock('../../components/ResultsBar/ResultsBar', () => ({ default: () => <nav a
 const CURSOR = '2026-11-20T10:00:00+00:00';
 const event = (n, extra = {}) => ({
   id: `reception:${n}`, kind: 'reception', at: '2026-11-26T14:00:00-03:00', action: 'verify_rut', outcome: 'no_match',
-  actor: { id: 4, name: 'Rosa Rec', email: 'rosa@genomia.dev', role: 'RECEPCION' },
-  subject: { id: 9, name: 'Juan Soto', email: 'juan@gmail.com' },
+  actor: { id: 4, name: 'Rosa Rec', role: 'RECEPCION' },
+  subject: { id: 9, name: 'Juan Soto' },
   ...extra,
 });
 let pages;
@@ -46,7 +46,7 @@ describe('AdminActivity', () => {
     const detail = view.querySelector('.pgx-row-detail').textContent;
     expect(detail).toContain('No coincide');
     expect(detail).not.toContain('Sample ID');
-    expect(detail).toContain('juan@gmail.com');
+    expect(detail).not.toContain('@'); // no email in the trail (Ley 21.719)
   });
 
   it('asks again by kind when a filter is chosen', async () => {
@@ -124,13 +124,27 @@ describe('AdminActivity', () => {
     expect(view.textContent).toContain('Aún no hay actividad registrada');
   });
 
-  it('shows a deleted account and a look-up with nobody found', async () => {
-    pages[0] = { events: [event(1, { subject: null, action: 'search', outcome: '0 result(s)' }),
-      event(2, { kind: 'genetic', action: 'results', actor: { id: 7, name: 'Cuenta eliminada', email: null, role: null },
-        subject: { id: 7, name: 'Cuenta eliminada', email: null } })], next_before: null };
+  it('drops the redundant subject when a client opens their own results', async () => {
+    const juan = { id: 9, name: 'Juan Soto', role: 'CLIENTE' };
+    pages[0] = { events: [event(1, { kind: 'genetic', action: 'results', outcome: 'ok', actor: juan, subject: juan })],
+      next_before: null };
     const view = await mountPage(<AdminActivity />, '/dashboard/admin/actividad');
     await flush();
-    expect(rows(view)[0].textContent).toContain('Sin resultado');
+    expect(rows(view)[0].textContent).toContain('Abrió sus resultados');
+    expect(rows(view)[0].textContent).not.toContain('·');
+    await act(async () => rows(view)[0].querySelector('.pgx-row__name').click());
+    const detail = view.querySelector('.pgx-row-detail').textContent;
+    expect(detail).toContain('Vio los resultados');
+    expect(detail).not.toContain('Sobre quién');
+  });
+
+  it('shows a deleted account and a look-up with nobody found', async () => {
+    pages[0] = { events: [event(1, { subject: null, action: 'search', outcome: '0 result(s)' }),
+      event(2, { kind: 'genetic', action: 'results', actor: { id: 7, name: 'Cuenta eliminada', role: null },
+        subject: { id: 7, name: 'Cuenta eliminada' } })], next_before: null };
+    const view = await mountPage(<AdminActivity />, '/dashboard/admin/actividad');
+    await flush();
+    expect(rows(view)[0].textContent).not.toContain('·');
     expect(rows(view)[1].textContent).toContain('Cuenta eliminada');
   });
 });

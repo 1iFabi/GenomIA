@@ -24,7 +24,6 @@ const urlFor = ({ range, kind, q, before }) => {
 const Person = ({ label, person }) => (
   <dl>
     <div><dt>{label}</dt><dd>{person.name}</dd></div>
-    {person.email && <div><dt>Email</dt><dd>{person.email}</dd></div>}
     {person.role && <div><dt>Rol</dt><dd>{ROLE_LABEL[person.role] ?? person.role}</dd></div>}
   </dl>
 );
@@ -106,13 +105,13 @@ const AdminActivity = () => {
               <tr>
                 <th><span className="pgx-th">Quién</span></th>
                 <th><span className="pgx-th">Qué hizo</span></th>
-                <th className="pgx-wide"><span className="pgx-th">Sobre quién</span></th>
                 <th className="pgx-chev"><span className="pgx-sr">Detalle</span></th>
               </tr>
             </thead>
             <tbody>
               {events.map((e) => {
                 const isOpen = openId === e.id;
+                const own = e.subject && e.subject.id === e.actor.id;
                 const detailId = `adm-event-${e.id}`;
                 const toggle = () => setOpenId(isOpen ? null : e.id);
                 return (
@@ -124,18 +123,17 @@ const AdminActivity = () => {
                         <span className="adm-email">{ROLE_LABEL[e.actor.role] ?? ''}</span>
                       </td>
                       <td>
-                        {describeEvent(e)}
+                        {describeEvent(e)}{e.subject && !own ? ` · ${e.subject.name}` : ''}
                         <span className="adm-email"><time dateTime={e.at}>{formatWhen(e.at)}</time></span>
                       </td>
-                      <td className="pgx-wide">{e.subject ? e.subject.name : <span className="adm-muted">Sin resultado</span>}</td>
                       <td className="pgx-chev"><ChevronDown size={16} aria-hidden="true" /></td>
                     </tr>
                     {isOpen && (
                       <tr className="pgx-row-detail">
-                        <td colSpan={4}>
+                        <td colSpan={3}>
                           <div className="adm-detail" id={detailId}>
                             <Person label="Quién" person={e.actor} />
-                            {e.subject ? <Person label="Sobre quién" person={e.subject} /> : <p className="adm-muted">La búsqueda no encontró a nadie.</p>}
+                            {own ? null : e.subject ? <Person label="Sobre quién" person={e.subject} /> : <p className="adm-muted">La búsqueda no encontró a nadie.</p>}
                             <dl>
                               <div><dt>Cuándo</dt><dd>{formatWhen(e.at)}</dd></div>
                               {e.outcome && <div><dt>Resultado</dt><dd>{outcomeText(e.outcome)}</dd></div>}
@@ -147,7 +145,7 @@ const AdminActivity = () => {
                   </Fragment>
                 );
               })}
-              {!events.length && <tr className="pgx-none"><td colSpan={4}>{q || kind ? 'Ningún evento coincide.' : NOTHING[range]}</td></tr>}
+              {!events.length && <tr className="pgx-none"><td colSpan={3}>{q || kind ? 'Ningún evento coincide.' : NOTHING[range]}</td></tr>}
             </tbody>
           </table>
         )}

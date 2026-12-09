@@ -6,7 +6,10 @@ export const STAGE_NAMES = {
   COMPLETED: 'Completado',
 };
 
-const OUTCOMES = { match: 'Coincide', no_match: 'No coincide', completed: 'Completada' };
+const OUTCOMES = {
+  match: 'Coincide', no_match: 'No coincide', completed: 'Completada',
+  ok: 'Vio los resultados', not_found: 'Aún no tenía resultados',
+};
 
 export const outcomeText = (outcome) => (outcome ? OUTCOMES[outcome] ?? outcome : '');
 

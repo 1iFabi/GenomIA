@@ -1,6 +1,6 @@
 """Read-only API for the admin panel: overview counts and the activity trail.
 
-Admin only. Names and emails are shown to the admin by product decision; RUT, phone, IP, what reception
+Admin only. Names are shown to the admin by product decision; emails, RUT, phone, IP, what reception
 typed, Sample IDs and genetic results never leave the server (Ley 21.719). The Sample ID is left out so no
 screen joins a person to their sample: the lab sees the code without the name, the admin the name without it.
 """
@@ -90,16 +90,16 @@ def _people(user_ids):
     """One query per table: id -> person dict, for actors and subjects alike."""
     ids = {pk for pk in user_ids if pk is not None}
     users = {u['id']: u for u in User.objects.filter(id__in=ids).values(
-        'id', 'username', 'email', 'first_name', 'last_name')}
+        'id', 'username', 'first_name', 'last_name')}
     roles = dict(AppUser.objects.filter(django_user_id__in=ids).values_list('django_user_id', 'role__code'))
     people = {}
     for pk in ids:
         user = users.get(pk)
         if user is None or user['username'].startswith(ANONYMIZED_USERNAME_PREFIX):
-            people[pk] = {"id": pk, "name": DELETED, "email": None, "role": None}
+            people[pk] = {"id": pk, "name": DELETED, "role": None}
             continue
         name = f"{user['first_name']} {user['last_name']}".strip() or user['username']
-        people[pk] = {"id": pk, "name": name, "email": user['email'], "role": roles.get(pk)}
+        people[pk] = {"id": pk, "name": name, "role": roles.get(pk)}
     return people
 
 
@@ -132,7 +132,8 @@ class AdminActivityAPIView(AdminOnlyView):
 
         rows = []  # (at, kind, pk, actor_id, subject_id, action, outcome)
         if kind in (None, 'genetic'):
-            logs = GeneticDataAccessLog.objects.all()
+            # Older cohort rows predate the one-row-per-visit trail; the results row covers them.
+            logs = GeneticDataAccessLog.objects.exclude(resource=GeneticDataAccessLog.Resource.ANCESTRY_COHORT)
             if since:
                 logs = logs.filter(created_at__gte=since)
             if before:

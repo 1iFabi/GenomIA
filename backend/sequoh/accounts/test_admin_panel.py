@@ -166,15 +166,23 @@ class AdminActivityTests(PanelFixtures, TestCase):
         self.assertEqual([e['kind'] for e in response.data['events']], ['reception', 'genetic', 'status'])
         event = response.data['events'][0]
         self.assertEqual(set(event), {'id', 'kind', 'at', 'actor', 'subject', 'action', 'outcome'})
-        self.assertEqual(event['actor'], {'id': self.reception.pk, 'name': 'Rosa Rec', 'email': '',
-                                          'role': 'RECEPCION'})
-        self.assertEqual(event['subject'], {'id': self.client_user.pk, 'name': 'Juan Soto',
-                                            'email': 'juan.soto@example.com'})
+        self.assertEqual(event['actor'], {'id': self.reception.pk, 'name': 'Rosa Rec', 'role': 'RECEPCION'})
+        self.assertEqual(event['subject'], {'id': self.client_user.pk, 'name': 'Juan Soto'})
+        # The trail needs who and what, not how to reach them (Ley 21.719: minimum data).
+        self.assertNotIn('juan.soto@example.com', str(response.data))
         # Identity and Sample ID never travel together to the admin: the lab alone sees the code.
         self.assertNotIn('GX-0042', str(response.data))
         self.assertEqual(response.data['events'][2]['action'], 'WAITING_SAMPLE')
         self.assertIsNone(response.data['next_before'])
         self.assertIn('no-store', response['Cache-Control'])
+
+    def test_activity_hides_older_cohort_rows(self):
+        self.genetic(self.now)
+        pk = self.client_user.pk
+        GeneticDataAccessLog.objects.create(actor_user_id=pk, subject_user_id=pk, resource='ancestry_cohort',
+                                            outcome='ok')
+        actions = [e['action'] for e in self.read_as(self.admin, ACTIVITY).data['events']]
+        self.assertEqual(actions, ['results'])
 
     def test_activity_kind_filter(self):
         self.genetic(self.now)
