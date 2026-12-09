@@ -54,17 +54,17 @@ class ConfirmPaymentAPIView(CSRFDoubleSubmitMixin, APIView):
                 django_user_id=user_id, django_user__is_active=True, role__code=Role.Code.CLIENTE,
             ).first()
             if owner is None:
-                return Response({'error': 'Client not found'}, status=status.HTTP_404_NOT_FOUND)
+                return Response({'error': 'No se encontró al cliente'}, status=status.HTTP_404_NOT_FOUND)
             # The ID card check is what makes the sample this person's; the screen alone cannot enforce it.
             if not ReceptionAccessLog.objects.filter(
                 actor=actor, action=ReceptionAccessLog.Action.VERIFY_RUT, target_user_id=user_id,
                 outcome='match', created_at__gte=timezone.now() - RUT_CHECK_WINDOW,
             ).exists():
-                return Response({'error': 'Verify the client RUT first'}, status=status.HTTP_409_CONFLICT)
+                return Response({'error': 'Verifica el RUT del cliente antes de confirmar el pago'}, status=status.HTTP_409_CONFLICT)
             if ServiceRequest.objects.filter(
                 purchase__owner=owner, purchase__status__code='PAID',
             ).exclude(status__code='COMPLETED').exists():
-                return Response({'error': 'Client already has an active service'}, status=status.HTTP_409_CONFLICT)
+                return Response({'error': 'El cliente ya tiene un servicio en curso'}, status=status.HTTP_409_CONFLICT)
             paid = PurchaseStatus.objects.filter(code='PAID').first()
             waiting = ServiceStatus.objects.filter(code=STATUS_SEQUENCE[0]).first()
             if paid is None or waiting is None:

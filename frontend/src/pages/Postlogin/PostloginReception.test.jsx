@@ -70,6 +70,7 @@ describe('reception', () => {
   it('searches only by Sample ID, confirms payment and never shows personal contact data', async () => {
     apiRequest
       .mockResolvedValueOnce({ ok: true, data: { results: [client] } })
+      .mockResolvedValueOnce({ ok: true, data: { matches: true } })
       .mockResolvedValueOnce({ ok: true, data: { sampleCode: 'GX-ABCD1234', sampleEmailSent: true } })
       .mockResolvedValueOnce({ ok: true, data: { results: [paid] } });
     await render();
@@ -81,13 +82,35 @@ describe('reception', () => {
     expect(container.textContent).not.toMatch(/Correo|@/);
     expect(container.querySelector('.rcp-checklist')).toBeNull();
 
+    // The server refuses a payment without a matching RUT check, so the button waits for one.
+    expect(button('Confirmar pago').disabled).toBe(true);
+    await typeInto(container.querySelector('input[aria-label="RUT de la cédula"]'), '7654321-6');
+    await act(async () => container.querySelector('.rcp-rut').requestSubmit());
+    expect(apiRequest).toHaveBeenNthCalledWith(2, '/verify-rut', {
+      method: 'POST', body: JSON.stringify({ userId: 7, rut: '7654321-6' }),
+    });
+    expect(button('Confirmar pago').disabled).toBe(false);
+
     await act(async () => button('Confirmar pago').click());
-    expect(apiRequest).toHaveBeenNthCalledWith(2, '/payments', { method: 'POST', body: JSON.stringify({ userId: 7 }) });
+    expect(apiRequest).toHaveBeenNthCalledWith(3, '/payments', { method: 'POST', body: JSON.stringify({ userId: 7 }) });
     expect(apiRequest).toHaveBeenLastCalledWith('/search?sample_code=GX-ABCD1234', { method: 'GET' });
     expect(container.textContent).toContain('Sample ID GX-ABCD1234 enviado al correo del cliente');
     expect(container.textContent).toContain('Esperando muestra');
     expect(button('Confirmar pago')).toBeUndefined();
-    expect(progress()).toBe('0 de 6');
+    // The RUT already matched for this client: the checklist starts with it ticked, not asking again.
+    expect(progress()).toBe('1 de 6');
+    expect(box('RUT').checked).toBe(true);
+  });
+
+  it('keeps the payment locked while the RUT does not match', async () => {
+    apiRequest.mockResolvedValueOnce({ ok: true, data: { results: [client] } });
+    await render();
+    await searchFor('GX-ABCD1234');
+    apiRequest.mockResolvedValueOnce({ ok: true, data: { matches: false } });
+    await typeInto(container.querySelector('input[aria-label="RUT de la cédula"]'), '12345678-5');
+    await act(async () => container.querySelector('.rcp-rut').requestSubmit());
+    expect(container.textContent).toContain('El RUT no coincide');
+    expect(button('Confirmar pago').disabled).toBe(true);
   });
 
   it('warns when this Sample ID was already received', async () => {

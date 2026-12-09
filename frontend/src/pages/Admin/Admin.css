@@ -634,6 +634,23 @@
   flex-basis: 100%;
 }
 
+/* Payment step on the client card: RUT check first, then the confirm button. */
+.rcp-pay {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+}
+
+.rcp-pay .adm-muted {
+  margin: 0;
+}
+
+.rcp-pay .rcp-rut {
+  width: 100%;
+  margin: 0;
+  padding-left: 0;
+}
+
 .rcp-ghost {
   display: inline-flex;
   align-items: center;

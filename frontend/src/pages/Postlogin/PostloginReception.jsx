@@ -26,35 +26,67 @@ const TOTAL = Object.keys(EMPTY).length;
 
 const nameOf = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ') || 'Sin nombre';
 
-const Checklist = ({ client, sampleCode, onDone }) => {
-  const [checks, setChecks] = useState(EMPTY);
+// The RUT is never sent to the browser (Ley 21.719): reception types it and the backend answers match/no match.
+// The server requires a match before confirming a payment and before finishing a reception.
+const RutCheck = ({ userId, onResult }) => {
+  const [rut, setRut] = useState('');
+  const [matches, setMatches] = useState(null);
+  const [error, setError] = useState('');
+  const validRut = normalizeRut(rut);
+  // Only call it invalid once a whole RUT (7+ body digits and a check digit) is typed.
+  const invalid = !validRut && rut.includes('-') && rut.split('-')[0].replace(/\D/g, '').length >= 7;
+
+  const verify = async (event) => {
+    event.preventDefault();
+    if (!validRut) return;
+    setError('');
+    const response = await apiRequest(API_ENDPOINTS.RECEPTION_VERIFY_RUT, {
+      method: 'POST',
+      body: JSON.stringify({ userId, rut: validRut }),
+    });
+    if (!response.ok) {
+      setError(response.data?.error || response.data?.detail || 'No se pudo verificar el RUT.');
+      return;
+    }
+    setMatches(response.data.matches);
+    onResult(response.data.matches);
+  };
+
+  return (
+    <form className="rcp-rut" onSubmit={verify}>
+      <input
+        type="text"
+        inputMode="text"
+        autoComplete="off"
+        maxLength={12}
+        aria-label="RUT de la cédula"
+        aria-invalid={invalid}
+        placeholder="12.345.678-K"
+        value={rut}
+        onChange={(e) => { setRut(formatRutInput(e.target.value)); setMatches(null); setError(''); onResult(null); }}
+      />
+      <button type="submit" className="rcp-ghost" disabled={!validRut}>Verificar</button>
+      {(invalid || matches === false || error) && (
+        <p className="adm-msg adm-msg--error" role="alert">
+          {invalid ? 'RUT inválido: revisa el dígito verificador.' : error || 'El RUT no coincide con el de la cuenta.'}
+        </p>
+      )}
+    </form>
+  );
+};
+
+const Checklist = ({ client, sampleCode, rutVerified, onDone }) => {
+  const [checks, setChecks] = useState({ ...EMPTY, rut: rutVerified });
   const [printed, setPrinted] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState('');
-  const [rut, setRut] = useState('');
-  const [rutMatches, setRutMatches] = useState(null);
-  const [rutError, setRutError] = useState('');
+  const [rutMatches, setRutMatches] = useState(rutVerified || null);
   const done = Object.values(checks).filter(Boolean).length;
   const ready = done === TOTAL;
-  const validRut = normalizeRut(rut);
-  // Only call it invalid once a whole RUT (7+ body digits and a check digit) is typed.
-  const rutInvalid = !validRut && rut.includes('-') && rut.split('-')[0].replace(/\D/g, '').length >= 7;
 
-  // The RUT is never sent to the browser (Ley 21.719): reception types it and the backend answers match/no match.
-  const verifyRut = async (event) => {
-    event.preventDefault();
-    if (!validRut) return;
-    setRutError('');
-    const response = await apiRequest(API_ENDPOINTS.RECEPTION_VERIFY_RUT, {
-      method: 'POST',
-      body: JSON.stringify({ userId: client.user_id, rut: validRut }),
-    });
-    if (!response.ok) {
-      setRutError(response.data?.error || response.data?.detail || 'No se pudo verificar el RUT.');
-      return;
-    }
-    setRutMatches(response.data.matches);
-    setChecks((prev) => ({ ...prev, rut: response.data.matches }));
+  const rutResult = (matches) => {
+    setRutMatches(matches);
+    setChecks((prev) => ({ ...prev, rut: matches === true }));
   };
 
   const print = () => {
@@ -111,27 +143,7 @@ const Checklist = ({ client, sampleCode, onDone }) => {
                       <span className="rcp-check__text">{label}</span>
                       {key === 'rut' && <span className={`rcp-pill rcp-pill--${rutStatus[0]}`}>{rutStatus[1]}</span>}
                     </label>
-                    {key === 'rut' && (
-                      <form className="rcp-rut" onSubmit={verifyRut}>
-                        <input
-                          type="text"
-                          inputMode="text"
-                          autoComplete="off"
-                          maxLength={12}
-                          aria-label="RUT de la cédula"
-                          aria-invalid={rutInvalid}
-                          placeholder="12.345.678-K"
-                          value={rut}
-                          onChange={(e) => { setRut(formatRutInput(e.target.value)); setRutMatches(null); setRutError(''); setChecks((prev) => ({ ...prev, rut: false })); }}
-                        />
-                        <button type="submit" className="rcp-ghost" disabled={!validRut}>Verificar</button>
-                        {(rutInvalid || rutMatches === false || rutError) && (
-                          <p className="adm-msg adm-msg--error" role="alert">
-                            {rutInvalid ? 'RUT inválido: revisa el dígito verificador.' : rutError || 'El RUT no coincide con el de la cuenta.'}
-                          </p>
-                        )}
-                      </form>
-                    )}
+                    {key === 'rut' && !rutVerified && <RutCheck userId={client.user_id} onResult={rutResult} />}
                   </Fragment>
                 ))}
               </div>
@@ -166,6 +178,8 @@ const PostloginReception = () => {
   const [state, setState] = useState({ status: 'idle' });
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState(null);
+  // Match answered by the server for the client on screen; reset with every new search.
+  const [rutOk, setRutOk] = useState(false);
   const searchInput = useRef(null);
   const focusSearch = useRef(false);
 
@@ -180,6 +194,7 @@ const PostloginReception = () => {
   const next = () => {
     setQuery('');
     setMessage(null);
+    setRutOk(false);
     setState({ status: 'idle' });
     focusSearch.current = true;
   };
@@ -193,6 +208,7 @@ const PostloginReception = () => {
   const search = async (raw) => {
     const code = raw.trim();
     setMessage(null);
+    setRutOk(false);
     if (!code) {
       setState({ status: 'empty' });
       return;
@@ -279,14 +295,18 @@ const PostloginReception = () => {
               </p>
             )}
             {!hasService && (
-              <button type="button" className="adm-save" onClick={confirmPayment} disabled={confirming}>
-                {confirming ? 'Confirmando…' : 'Confirmar pago'}
-              </button>
+              <div className="rcp-pay">
+                <p className="adm-muted">Pide la cédula y verifica el RUT antes de confirmar el pago.</p>
+                <RutCheck key={client.user_id} userId={client.user_id} onResult={(matches) => setRutOk(matches === true)} />
+                <button type="button" className="adm-save" onClick={confirmPayment} disabled={confirming || !rutOk}>
+                  {confirming ? 'Confirmando…' : 'Confirmar pago'}
+                </button>
+              </div>
             )}
             {message && <p className={message.error ? 'adm-msg adm-msg--error' : 'adm-msg'} role="status">{message.text}</p>}
           </section>
           {hasService && (
-            <Checklist key={client.user_id} client={client} sampleCode={sampleCode}
+            <Checklist key={client.user_id} client={client} sampleCode={sampleCode} rutVerified={rutOk}
               onDone={() => setState({ status: 'done', code: sampleCode, client })} />
           )}
         </>
