@@ -4,6 +4,8 @@
 html, body {
   height: auto;
   min-height: 100vh;
+  /* the visible height: 100vh counts the hidden URL bar on phones, so the page outgrew the dashboard (100dvh) and showed the body below it */
+  min-height: 100dvh;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch; /* Smooth scrolling en iOS */
@@ -24,6 +26,7 @@ body {
 /* Container principal de la app */
 #root {
   min-height: 100vh;
+  min-height: 100dvh;
   height: auto;
   width: 100%;
   position: relative;
@@ -36,6 +39,7 @@ body {
     /* Asegurar que no hay alturas fijas que interfieran */
     height: auto !important;
     min-height: 100vh;
+    min-height: 100dvh;
     -webkit-overflow-scrolling: touch;
     touch-action: manipulation;
     /* Evitar zoom en inputs */
@@ -62,6 +66,7 @@ body {
     overflow-x: clip;
     position: relative;
     min-height: 100vh;
+    min-height: 100dvh;
     height: auto;
   }
 }

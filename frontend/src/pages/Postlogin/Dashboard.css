@@ -7,6 +7,11 @@
   position: relative;
 }
 
+/* the landing paints body black (Hero.css); behind the dashboard a phone's bounce must show the page's own colour */
+body:has(.dashboard) {
+  background: #f3f7ff;
+}
+
 .dashboard__main {
   flex: 1 1 auto;
   display: flex;
@@ -424,6 +429,7 @@
     inset: 4.5rem 0 0;
     margin: 0;
     overflow-y: auto;
+    overflow-x: hidden; /* "Farmacogenética" at this size is wider than the list: without this the list slid sideways */
     overscroll-behavior: contain;
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
